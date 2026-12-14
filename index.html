@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>千千静听</title>
+  <script>
+    /* 多窗口架构：每个模块跑在独立窗口里，用 ?win=role 决定本窗只显示哪个模块。
+       必须在解析 CSS 前确定 data-role，避免首帧闪出全部模块。 */
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var role = p.get('win') || 'main';
+      var kind = p.get('kind') || '';
+      window.__WIN_ROLE__ = role;
+      window.__WIN_KIND__ = kind;
+      document.documentElement.setAttribute('data-role', role);
+      if (kind) document.documentElement.setAttribute('data-kind', kind);
+      // 启动判定皮肤之前先别露出界面：否则会先闪一帧默认经典皮肤，再切回上次设的皮肤
+      if (role !== 'dialog') document.documentElement.classList.add('booting');
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <audio id="audio"></audio>
+
+  <!-- 主窗口波形特效层：body 级固定画布，pointer-events:none，只盖住控制条区域 -->
+  <canvas id="wave-canvas" class="wave-canvas hidden"></canvas>
+
+  <!-- ============ 默认皮肤：每个模块一个独立窗口 ============ -->
+  <div id="classic-ui">
+    <!-- 主窗口：标题栏 + 控制条 -->
+    <div class="tt-window" id="win-main">
+      <div class="tt-titlebar drag-handle">
+        <div class="tt-title-icon"></div>
+        <span class="tt-title-text">千千静听</span>
+        <div class="tt-sysbtns">
+          <button class="sysbtn mini" data-sys="mini" title="迷你模式">◣</button>
+          <button class="sysbtn min" data-sys="min" title="最小化">_</button>
+          <button class="sysbtn close" data-sys="close" title="关闭">×</button>
+        </div>
+      </div>
+
+      <!-- 主控制条 -->
+      <div class="tt-mainbody">
+        <div class="tt-songinfo">
+          <span id="song-title">千千静听 5.7 正式版</span>
+          <span id="song-artist"></span>
+        </div>
+        <div class="tt-rightinfo">
+          <span class="tt-channel" id="channel-label">立体声</span>
+          <div class="tt-volume" id="volume-bar" title="音量">
+            <div class="tt-volume-fill" id="volume-fill"></div>
+            <div class="tt-volume-knob" id="volume-knob"></div>
+          </div>
+          <button class="tt-mute" id="mute-btn" title="静音">♪</button>
+        </div>
+
+        <div class="tt-progress-row">
+          <div class="tt-progress" id="progress-bar" title="播放进度">
+            <div class="tt-progress-fill" id="progress-fill"></div>
+            <div class="tt-progress-knob" id="progress-knob"></div>
+          </div>
+          <div class="tt-led" id="led-time">00:00</div>
+          <div class="tt-panel-switch">
+            <button data-panel="playlist" class="active">列表</button>
+            <button data-panel="eq">均衡器</button>
+            <button data-panel="lyric">歌词</button>
+          </div>
+        </div>
+
+        <!-- 播放控制按钮 -->
+        <div class="tt-controls">
+          <button class="ctl-btn" data-act="stop" title="停止 (F6)"><span class="ic-stop"></span></button>
+          <button class="ctl-btn" data-act="prev" title="上一首 (F7)"><span class="ic-prev"></span></button>
+          <button class="ctl-btn play" data-act="play" id="btn-play" title="播放/暂停 (F5)"><span class="ic-play"></span></button>
+          <button class="ctl-btn" data-act="next" title="下一首 (F8)"><span class="ic-next"></span></button>
+          <button class="ctl-btn" data-act="open" title="打开 (Ctrl+O)"><span class="ic-open"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 播放列表面板（独立窗口） -->
+    <div class="tt-window dock-panel" id="panel-playlist">
+      <div class="tt-panel-title drag-handle">
+        <span class="pt-icon"></span>
+        <span>播放列表</span>
+        <div class="tt-sysbtns">
+          <button class="sysbtn close" data-panel-close="playlist" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="pl-toolbar">
+        <button data-pl="add" title="添加文件">添加</button>
+        <button data-pl="del" title="删除选中">删除</button>
+        <button data-pl="list" title="列表管理">列表</button>
+        <button data-pl="sort" title="排序">排序</button>
+        <button data-pl="find" title="查找">查找</button>
+        <button data-pl="edit" title="编辑">编辑</button>
+        <button data-pl="mode" title="播放模式">模式</button>
+      </div>
+      <!-- 搜索条：点「查找」/ Ctrl+F 展开，按歌名或歌手实时过滤 -->
+      <div class="pl-search hidden" id="pl-search">
+        <input type="text" id="pl-search-input" placeholder="搜索歌名 / 歌手" spellcheck="false" autocomplete="off">
+        <span class="pl-search-cnt" id="pl-search-cnt"></span>
+        <button id="pl-search-prev" title="上一处 (Shift+Enter)">▲</button>
+        <button id="pl-search-next" title="下一处 (Enter)">▼</button>
+        <button id="pl-search-close" title="关闭 (Esc)">×</button>
+      </div>
+      <div class="pl-body">
+        <div class="pl-tree" id="pl-tree"></div>
+        <div class="pl-list" id="playlist"></div>
+      </div>
+      <div class="pl-statusbar" id="pl-status">共 0 首</div>
+      <!-- 拉伸手柄：右下角 / 右边缘 / 下边缘 -->
+      <div class="rz-grip rz-e" data-rz="e"></div>
+      <div class="rz-grip rz-s" data-rz="s"></div>
+      <div class="rz-grip rz-se" data-rz="se"></div>
+    </div>
+
+    <!-- 均衡器面板（独立窗口） -->
+    <div class="tt-window dock-panel" id="panel-eq">
+      <div class="tt-panel-title drag-handle">
+        <span class="pt-icon"></span>
+        <span>均衡器</span>
+        <div class="tt-sysbtns">
+          <button class="sysbtn close" data-panel-close="eq" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="eq-body">
+        <div class="eq-top">
+          <button class="eq-small" id="eq-toggle">启用</button>
+          <button class="eq-small" id="eq-reset">重置</button>
+          <select id="eq-profile" class="eq-select">
+            <option value="flat">平坦</option>
+            <option value="rock">摇滚</option>
+            <option value="pop">流行</option>
+            <option value="jazz">爵士</option>
+            <option value="classical">古典</option>
+            <option value="bass">重低音</option>
+          </select>
+          <div class="eq-preamp">
+            <label>前置</label>
+            <input type="range" id="eq-preamp-range" min="-12" max="12" value="0" orient="vertical">
+          </div>
+        </div>
+        <div class="eq-bars" id="eq-bars"></div>
+      </div>
+    </div>
+
+    <!-- 歌词秀面板（独立窗口） -->
+    <div class="tt-window dock-panel" id="panel-lyric">
+      <div class="tt-panel-title drag-handle">
+        <span class="pt-icon"></span>
+        <span>歌词秀</span>
+        <div class="tt-sysbtns">
+          <button class="sysbtn close" data-panel-close="lyric" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="lrc-tap-bar hidden" id="lrc-tap-bar">
+        <span id="lrc-tap-txt">打轴</span>
+        <button id="lrc-tap-done" title="保存时间轴">完成</button>
+        <button id="lrc-tap-cancel" title="放弃本次打点">取消</button>
+      </div>
+      <div class="lyric-view" id="lyric-view"></div>
+      <div class="lyric-controls">
+        <button data-lyric="prev">◀</button>
+        <button data-lyric="offset-">时间－</button>
+        <button data-lyric="offset+">时间＋</button>
+        <button data-lyric="next">▶</button>
+      </div>
+      <!-- 拉伸手柄：右下角 / 右边缘 / 下边缘 -->
+      <div class="rz-grip rz-e" data-rz="e"></div>
+      <div class="rz-grip rz-s" data-rz="s"></div>
+      <div class="rz-grip rz-se" data-rz="se"></div>
+    </div>
+
+    <!-- 迷你模式（独立窗口） -->
+    <div class="tt-window" id="mini-window">
+      <div class="mini-drag drag-handle">
+        <button class="ctl-btn mini" data-act="stop"><span class="ic-stop"></span></button>
+        <button class="ctl-btn mini" data-act="prev"><span class="ic-prev"></span></button>
+        <button class="ctl-btn mini play" data-act="play" id="btn-play-mini"><span class="ic-play"></span></button>
+        <button class="ctl-btn mini" data-act="next"><span class="ic-next"></span></button>
+        <button class="ctl-btn mini" data-act="open"><span class="ic-open"></span></button>
+        <span class="mini-time" id="mini-time">00:00</span>
+        <button class="mini-btn" id="mini-restore" title="恢复普通模式">◢</button>
+        <button class="mini-btn" id="mini-close" title="关闭">×</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ .skn 皮肤界面（仅主窗使用） ============ -->
+  <div id="skn-ui" class="hidden">
+    <canvas id="skin-canvas"></canvas>
+    <div id="text-layer">
+      <div id="skin-led"></div>
+      <div id="skin-info"></div>
+      <div id="skin-status"></div>
+    </div>
+  </div>
+
+  <!-- ============ .skn 皮肤：面板窗渲染层（列表 / 均衡器 / 歌词 / 迷你条） ============ -->
+  <div id="skn-panel" class="hidden">
+    <canvas id="skn-canvas"></canvas>
+    <div id="skn-layer">
+      <!-- 皮肤播放列表窗顶部：当前列表条（点击打开列表管理） -->
+      <div id="skn-listbar" class="skn-listbar hidden"></div>
+      <div id="skn-search" class="skn-search hidden">
+        <input type="text" id="skn-search-input" placeholder="搜索歌名 / 歌手" spellcheck="false" autocomplete="off">
+        <span class="skn-search-cnt" id="skn-search-cnt"></span>
+        <button id="skn-search-prev" title="上一处 (Shift+Enter)">▲</button>
+        <button id="skn-search-next" title="下一处 (Enter)">▼</button>
+        <button id="skn-search-close" title="关闭 (Esc)">×</button>
+      </div>
+      <div id="skn-list" class="skn-list hidden"></div>
+      <div id="skn-eq" class="skn-eq hidden"></div>
+      <div id="skn-hits"></div>
+    </div>
+  </div>
+
+  <!-- ============ 弹出菜单（主窗，绝对定位） ============ -->
+  <div id="context-menu" class="context-menu hidden"></div>
+
+  <!-- ============ 主菜单下拉条 ============ -->
+  <div id="main-menubar" class="main-menubar hidden">
+    <div class="mm-item" data-menu="file">文件</div>
+    <div class="mm-item" data-menu="play">播放</div>
+    <div class="mm-item" data-menu="lyric">歌词</div>
+    <div class="mm-item" data-menu="view">视图</div>
+    <div class="mm-item" data-menu="options">选项</div>
+    <div class="mm-item" data-menu="help">帮助</div>
+  </div>
+
+  <!-- ============ 皮肤选择对话框（原版选项→皮肤） ============ -->
+  <div id="skin-dialog" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-title drag-handle">
+        <span>选择皮肤</span>
+        <button class="sysbtn close" id="sd-close">×</button>
+      </div>
+      <div class="sd-body">
+        <div class="sd-list" id="sd-list"></div>
+        <div class="sd-preview">
+          <div class="sd-preview-frame" id="sd-preview">
+            <div class="sd-preview-empty">皮肤预览</div>
+          </div>
+          <div class="sd-info" id="sd-info">选择一款皮肤查看预览</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="sd-import">导入皮肤…</button>
+        <span class="spacer"></span>
+        <button id="sd-ok" class="primary">确定</button>
+        <button id="sd-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 关于对话框 ============ -->
+  <div id="about-dialog" class="modal hidden">
+    <div class="modal-box about-box">
+      <div class="modal-title drag-handle"><span>关于千千静听</span><button class="sysbtn close" id="about-close">×</button></div>
+      <div class="about-body">
+        <div class="about-logo"><img src="assets/logo.png" alt="千千静听"></div>
+        <h2>千千静听 TTPlayer</h2>
+        <p>版本 5.7 风格复刻 · macOS</p>
+        <p>支持 .skn 原生皮肤 · 歌词秀 · 10 段均衡器</p>
+        <p class="about-dim">一个集播放、音效、歌词多种功能于一身的音频播放器</p>
+      </div>
+      <div class="modal-footer"><button id="about-ok" class="primary">确定</button></div>
+    </div>
+  </div>
+
+  <!-- ============ 环境混响音效（右键菜单 → 独立窗口） ============ -->
+  <div id="sound-dialog" class="modal hidden">
+    <div class="modal-box sound-box">
+      <div class="modal-title drag-handle">
+        <span>环境混响音效</span>
+        <button class="sysbtn close" id="so-close" title="关闭">×</button>
+      </div>
+      <div class="so-body">
+        <div class="so-head">
+          <span class="so-hint" id="so-hint">选择一种空间环境，混响由内置脉冲响应实时卷积生成</span>
+          <button class="so-off" id="so-off">关闭混响</button>
+        </div>
+
+        <div class="so-chips" id="so-chips"></div>
+
+        <div class="so-cols">
+          <div class="so-ctl">
+            <div class="so-lab"><span>原声音量（DRY）</span><b id="so-dry-val">100%</b></div>
+            <input type="range" id="so-dry" min="0" max="200" step="1" value="100">
+          </div>
+          <div class="so-ctl">
+            <div class="so-lab"><span>空间混响（WET）</span><b id="so-wet-val">0%</b></div>
+            <input type="range" id="so-wet" min="0" max="300" step="1" value="0">
+          </div>
+        </div>
+
+        <div class="so-sec">
+          <div class="so-sec-head">
+            <span>音调升降调节</span>
+            <button class="so-mini" id="so-pitch-reset">重置原调</button>
+          </div>
+          <div class="so-ctl">
+            <div class="so-lab">
+              <b id="so-pitch-val">1.00x</b>
+              <span class="so-note">不改速度、只移调（0.50x ~ 2.00x）</span>
+            </div>
+            <input type="range" id="so-pitch" min="50" max="200" step="1" value="100">
+          </div>
+        </div>
+
+        <div class="so-sec">
+          <div class="so-sec-head">
+            <span>3D 立体环绕（需使用耳机）</span>
+            <span class="so-head-right">
+              <button class="so-mini" id="so-sur-reset">恢复默认</button>
+              <label class="so-switch" title="开启/关闭 3D 环绕"><input type="checkbox" id="so-sur"><i></i></label>
+            </span>
+          </div>
+          <div class="so-cols">
+            <div class="so-ctl">
+              <div class="so-lab"><span>环绕速度</span><b id="so-spd-val">25</b></div>
+              <input type="range" id="so-spd" min="0" max="100" step="1" value="25">
+            </div>
+            <div class="so-ctl">
+              <div class="so-lab"><span>声音距离</span><b id="so-dist-val">5</b></div>
+              <input type="range" id="so-dist" min="1" max="100" step="1" value="5">
+            </div>
+          </div>
+        </div>
+
+        <div class="so-foot" id="so-cur">当前：关闭（直通）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 在线歌词候选（右键菜单 → 在线搜索歌词） ============ -->
+  <div id="lyric-dialog" class="modal hidden">
+    <div class="modal-box lrc-box">
+      <div class="modal-title drag-handle">
+        <span>在线搜索歌词</span>
+        <button class="sysbtn close" id="lrc-close" title="关闭">×</button>
+      </div>
+      <div class="lrc-body">
+        <div class="lrc-q" id="lrc-q">正在搜索…</div>
+        <div class="lrc-list" id="lrc-list"></div>
+        <div class="lrc-foot">
+          <span id="lrc-status">—</span>
+          <button id="lrc-research">重新搜索</button>
+          <button id="lrc-cancel">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound-presets.js"></script>
+  <script src="skin-engine.js"></script>
+  <script src="renderer.js"></script>
+  <script src="dialog.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

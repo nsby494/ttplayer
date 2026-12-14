@@ -1,0 +1,41 @@
+{
+  "name": "ttplayer-mac",
+  "version": "1.0.0",
+  "description": "千千静听风格 macOS 音乐播放器",
+  "main": "main.js",
+  "author": "WorkBuddy",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac",
+    "pack": "electron-builder --mac --dir"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.workbuddy.ttplayer",
+    "productName": "千千静听",
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "renderer.js",
+      "main.js",
+      "preload.js",
+      "panel.js",
+      "dialog.js",
+      "skin-engine.js",
+      "sound-presets.js",
+      "assets",
+      "skins"
+    ]
+  }
+}
