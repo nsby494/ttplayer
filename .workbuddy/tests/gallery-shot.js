@@ -1,11 +1,11 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
-const OUT = '/tmp/gallery-preview.png';
+const OUT = '/tmp/gallery-online.png';
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('no-sandbox');
 app.whenReady().then(() => {
   const w = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { nodeIntegration:false } });
-  w.loadFile(path.join(__dirname,'..','..','docs','index.html'));
+  w.loadURL('https://nsby494.github.io/ttplayer/');
   w.webContents.on('did-finish-load', async () => {
     await new Promise(r => setTimeout(r, 1200));
     const info = await w.webContents.executeJavaScript(`({
