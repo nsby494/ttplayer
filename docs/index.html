@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>千千静听 · 界面海报墙</title>
+<style>
+  :root{
+    --bg:#0e1116; --bg2:#151a22; --card:#1b2230; --line:#2a3446;
+    --ink:#e8edf5; --sub:#8b98ad; --gold:#e8b755; --gold2:#f6d78a;
+    --accent:#4a90d9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:radial-gradient(1200px 600px at 15% -5%,#1c2738 0%,transparent 55%),
+               radial-gradient(900px 500px at 95% 0%,#2a1f14 0%,transparent 50%),
+               var(--bg);
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.6;
+  }
+  .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+
+  /* Hero */
+  header{padding:64px 0 40px;text-align:center;position:relative}
+  .badge{display:inline-block;font-size:12px;letter-spacing:2px;color:var(--gold);
+    border:1px solid rgba(232,183,85,.4);border-radius:20px;padding:5px 16px;margin-bottom:22px}
+  .logo{width:88px;height:88px;margin:0 auto 20px;display:block;
+    filter:drop-shadow(0 8px 22px rgba(0,0,0,.55))}
+  h1{font-size:44px;font-weight:800;letter-spacing:1px;
+    background:linear-gradient(135deg,#fff 0%,var(--gold2) 55%,var(--gold) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--sub);font-size:16px;margin-top:12px}
+  .stats{display:flex;gap:34px;justify-content:center;margin-top:30px;flex-wrap:wrap}
+  .stat b{display:block;font-size:26px;color:var(--gold2)}
+  .stat span{font-size:12px;color:var(--sub);letter-spacing:1px}
+
+  /* Filter bar */
+  .filter{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0 34px}
+  .filter button{
+    background:var(--bg2);color:var(--sub);border:1px solid var(--line);
+    padding:8px 18px;border-radius:22px;font-size:14px;cursor:pointer;transition:.2s;
+  }
+  .filter button:hover{color:var(--ink);border-color:#3d4a60}
+  .filter button.on{background:linear-gradient(135deg,var(--gold),#c8912f);color:#1a1408;border-color:transparent;font-weight:700}
+
+  /* Masonry wall */
+  .wall{columns:3;column-gap:18px;padding-bottom:60px}
+  .card{
+    break-inside:avoid;margin-bottom:18px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:zoom-in;
+    transition:transform .25s ease,box-shadow .25s ease,border-color .25s;
+    animation:rise .5s ease backwards;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .card:hover{transform:translateY(-5px);box-shadow:0 14px 34px rgba(0,0,0,.5);border-color:rgba(232,183,85,.45)}
+  .shot{position:relative;background:#0b0e13;overflow:hidden;display:flex;justify-content:center;align-items:center}
+  .shot img{width:100%;height:auto;display:block;transition:transform .4s ease}
+  .card:hover .shot img{transform:scale(1.04)}
+  .shot::after{content:"点击放大";position:absolute;inset:auto 0 0 0;padding:24px 0 10px;
+    background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:12px;
+    text-align:center;opacity:0;transition:.25s}
+  .card:hover .shot::after{opacity:1}
+  .meta{padding:14px 16px 16px}
+  .meta h3{font-size:15px;font-weight:600;color:var(--ink)}
+  .tag{display:inline-block;font-size:11px;color:var(--gold);background:rgba(232,183,85,.1);
+    border:1px solid rgba(232,183,85,.25);border-radius:12px;padding:2px 10px;margin-top:9px}
+
+  footer{text-align:center;color:#5c6879;font-size:12px;padding:26px 0 40px;border-top:1px solid var(--line)}
+
+  /* Lightbox */
+  .lb{position:fixed;inset:0;background:rgba(6,8,12,.92);z-index:99;display:none;
+    align-items:center;justify-content:center;flex-direction:column;backdrop-filter:blur(6px)}
+  .lb.open{display:flex}
+  .lb img{max-width:90vw;max-height:78vh;border-radius:10px;
+    box-shadow:0 20px 70px rgba(0,0,0,.7);background:#0b0e13}
+  .lb-cap{color:var(--ink);font-size:16px;margin-top:18px}
+  .lb-cap small{color:var(--sub);display:block;text-align:center;margin-top:4px;font-size:12px}
+  .lb button{position:absolute;top:22px;right:28px;background:rgba(255,255,255,.1);
+    border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:22px;cursor:pointer}
+  .lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.08);
+    border:none;color:#fff;width:48px;height:48px;border-radius:50%;font-size:26px;cursor:pointer}
+  .lb .prev{left:24px}.lb .next{right:24px}
+  .lb button:hover{background:rgba(255,255,255,.2)}
+
+  @media(max-width:900px){.wall{columns:2}h1{font-size:34px}}
+  @media(max-width:560px){.wall{columns:1}.stats{gap:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge">MACOS · ELECTRON · SKIN</div>
+    <img class="logo" src="shots/logo.png" alt="logo">
+    <h1>千千静听</h1>
+    <p class="sub">经典重现 —— 多窗口 · 真实皮肤 · 歌词秀 · 收藏歌单</p>
+    <div class="stats">
+      <div class="stat"><b id="n-shot">15</b><span>界面海报</span></div>
+      <div class="stat"><b>5</b><span>功能模块</span></div>
+      <div class="stat"><b>12</b><span>内置皮肤</span></div>
+      <div class="stat"><b>4</b><span>在线歌词源</span></div>
+    </div>
+  </header>
+
+  <div class="filter" id="filter"></div>
+  <div class="wall" id="wall"></div>
+
+  <footer>千千静听 macOS · 个人怀旧致敬作品 · 界面版权归各自权利人所有</footer>
+</div>
+
+<div class="lb" id="lb">
+  <button id="lbClose">&times;</button>
+  <button class="nav prev" id="lbPrev">&#10094;</button>
+  <img id="lbImg" src="" alt="">
+  <button class="nav next" id="lbNext">&#10095;</button>
+  <div class="lb-cap"><span id="lbTitle"></span><small id="lbIdx"></small></div>
+</div>
+
+<script>
+const CATS={main:'主界面与音效',disc:'唱盘与五线谱',lyric:'歌词秀',list:'播放列表',skin:'换肤与图标'};
+const DATA=[
+ ["main-wave.png","主界面 · 波形频谱","main"],
+ ["wave-eq.png","波形与音效窗","main"],
+ ["reverb.png","环境混响音效","main"],
+ ["staff.png","唱盘 · 五线谱","disc"],
+ ["arm-layer.png","唱臂与盘面同层","disc"],
+ ["arm-staff.png","唱臂与音符细节","disc"],
+ ["cover-staff.png","封面与同心校正","disc"],
+ ["lyric-focus.png","歌词秀 · 盘心聚焦","lyric"],
+ ["lyric-cover.png","歌词封面与默认封面","lyric"],
+ ["lyric-skin.png","皮肤歌词居中","lyric"],
+ ["lyric-online.png","在线歌词匹配","lyric"],
+ ["lyric-kuwo.png","酷我歌词源","lyric"],
+ ["playlist.png","播放列表与收藏","list"],
+ ["playlist-persist.png","列表持久化","list"],
+ ["skin-search-icon.png","换肤 · 搜索 · 新图标","skin"],
+];
+
+const wall=document.getElementById('wall');
+const filter=document.getElementById('filter');
+let cur='all', shown=[];
+
+function buildFilter(){
+  const keys=['all',...Object.keys(CATS)];
+  filter.innerHTML=keys.map(k=>`<button data-k="${k}" class="${k==='all'?'on':''}">${k==='all'?'全部':CATS[k]}</button>`).join('');
+  filter.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    filter.querySelector('.on')?.classList.remove('on');
+    b.classList.add('on'); cur=b.dataset.k; render();
+  });
+}
+function render(){
+  shown=DATA.map((d,i)=>({f:d[0],t:d[1],c:d[2],i})).filter(x=>cur==='all'||x.c===cur);
+  wall.innerHTML=shown.map((x,n)=>`
+    <div class="card" style="animation-delay:${n*0.04}s" onclick="openLB(${n})">
+      <div class="shot"><img src="shots/${x.f}" alt="${x.t}" loading="lazy"></div>
+      <div class="meta"><h3>${x.t}</h3><span class="tag">${CATS[x.c]}</span></div>
+    </div>`).join('');
+  document.getElementById('n-shot').textContent=shown.length;
+}
+
+let li=0;
+const lb=document.getElementById('lb');
+function openLB(n){li=n;showLB();lb.classList.add('open')}
+function showLB(){
+  const x=shown[li];
+  document.getElementById('lbImg').src='shots/'+x.f;
+  document.getElementById('lbTitle').textContent=x.t;
+  document.getElementById('lbIdx').textContent=`${li+1} / ${shown.length}  ·  ${CATS[x.c]}`;
+}
+function closeLB(){lb.classList.remove('open');document.getElementById('lbImg').src=''}
+function step(d){li=(li+d+shown.length)%shown.length;showLB()}
+document.getElementById('lbClose').onclick=closeLB;
+document.getElementById('lbPrev').onclick=()=>step(-1);
+document.getElementById('lbNext').onclick=()=>step(1);
+lb.onclick=(e)=>{if(e.target===lb||e.target.id==='lbImg')closeLB()};
+document.addEventListener('keydown',e=>{
+  if(!lb.classList.contains('open'))return;
+  if(e.key==='Escape')closeLB();
+  if(e.key==='ArrowLeft')step(-1);
+  if(e.key==='ArrowRight')step(1);
+});
+
+buildFilter(); render();
+</script>
+</body>
+</html>

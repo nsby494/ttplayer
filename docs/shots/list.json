@@ -1,0 +1,77 @@
+[
+ {
+  "file": "main-wave.png",
+  "title": "主界面 · 波形频谱",
+  "cat": "main"
+ },
+ {
+  "file": "wave-eq.png",
+  "title": "波形与音效窗",
+  "cat": "main"
+ },
+ {
+  "file": "reverb.png",
+  "title": "环境混响音效",
+  "cat": "main"
+ },
+ {
+  "file": "staff.png",
+  "title": "唱盘 · 五线谱",
+  "cat": "disc"
+ },
+ {
+  "file": "arm-layer.png",
+  "title": "唱臂与盘面同层",
+  "cat": "disc"
+ },
+ {
+  "file": "arm-staff.png",
+  "title": "唱臂与音符细节",
+  "cat": "disc"
+ },
+ {
+  "file": "cover-staff.png",
+  "title": "封面与同心校正",
+  "cat": "disc"
+ },
+ {
+  "file": "lyric-focus.png",
+  "title": "歌词秀 · 盘心聚焦",
+  "cat": "lyric"
+ },
+ {
+  "file": "lyric-cover.png",
+  "title": "歌词封面与默认封面",
+  "cat": "lyric"
+ },
+ {
+  "file": "lyric-skin.png",
+  "title": "皮肤歌词居中",
+  "cat": "lyric"
+ },
+ {
+  "file": "lyric-online.png",
+  "title": "在线歌词匹配",
+  "cat": "lyric"
+ },
+ {
+  "file": "lyric-kuwo.png",
+  "title": "酷我歌词源",
+  "cat": "lyric"
+ },
+ {
+  "file": "playlist.png",
+  "title": "播放列表与收藏",
+  "cat": "list"
+ },
+ {
+  "file": "playlist-persist.png",
+  "title": "列表持久化",
+  "cat": "list"
+ },
+ {
+  "file": "skin-search-icon.png",
+  "title": "换肤 · 搜索 · 新图标",
+  "cat": "skin"
+ }
+]
