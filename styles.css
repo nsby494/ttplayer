@@ -742,9 +742,6 @@ html[data-role="dialog"] .modal {
 html[data-role="dialog"] .modal.hidden { display: none !important; }
 html[data-role="dialog"][data-kind="skin"] #about-dialog,
 html[data-role="dialog"][data-kind="about"] #skin-dialog { display: none !important; }
-/* 对话框窗口里只显示与 data-kind 对应的那一个盒子 */
-html[data-role="dialog"]:not([data-kind="nas"]) #nas-dialog { display: none !important; }
-html[data-role="dialog"] .modal-box .nas-body { flex: 1; min-height: 0; }
 html[data-role="dialog"] .modal-box {
   width: 100%; height: 100%; max-width: none;
   display: flex; flex-direction: column;
@@ -807,22 +804,6 @@ html[data-role="main"] .modal { display: none !important; }
 .about-body p { margin: 3px 0; font-size: 11px; }
 .about-body .about-dim { color: #7c93ab; margin-top: 10px; font-size: 10px; }
 .about-box .modal-footer { justify-content: center; }
-
-/* 飞牛 NAS 只读登录对话框 */
-.nas-box { width: 440px; }
-.nas-body { padding: 16px 22px 8px; color: #2b4a6b; font-size: 12px; }
-.nas-hint { margin: 0 0 14px; line-height: 1.7; color: #587499; background: #e4eef8;
-  border-left: 3px solid #5a8cbd; padding: 8px 10px; border-radius: 0 4px 4px 0; font-size: 11px; }
-.nas-row { display: flex; align-items: center; gap: 10px; margin: 0 0 11px; }
-.nas-row > span { width: 66px; flex: none; color: #40597a; text-align: right; }
-.nas-row input { flex: 1; height: 28px; border: 1px solid #a8bdd4; border-radius: 3px;
-  padding: 0 9px; font-size: 12px; color: #20405f; background: #fff; outline: none; }
-.nas-row input:focus { border-color: #4a80b5; box-shadow: 0 0 0 2px rgba(74,128,181,.16); }
-.nas-check { display: flex; align-items: center; gap: 6px; color: #587499; font-size: 11px; margin: 4px 0 0 76px; }
-.nas-check input { accent-color: #4a80b5; }
-.nas-msg { margin: 12px 0 0 76px; min-height: 16px; font-size: 11px; color: #b0413e; }
-.nas-msg.ok { color: #2f7d46; }
-.nas-box .modal-footer { justify-content: flex-end; gap: 8px; padding: 10px 18px 14px; }
 
 /* ============ 列表窗内弹窗（新建 / 重命名 / 确认）与轻提示 ============ */
 .list-modal {

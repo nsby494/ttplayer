@@ -14,6 +14,3 @@ dist/*.app
 .workbuddy/memory/
 .workbuddy/backup-*/
 .workbuddy/tests/_*
-
-# 飞牛接口探测脚本（含临时凭证，不入库）
-.workbuddy/tests/fnos-*.js

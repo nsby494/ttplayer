@@ -557,7 +557,6 @@
         if (a === 'add') showMenu([
           { label: '添加文件…', act: () => send({ type: 'open' }) },
           { label: '添加文件夹…', act: () => send({ type: 'openFolder' }) },
-          { label: '从 NAS 添加（只读）…', act: () => send({ type: 'openNas' }) },
         ], r.left, r.bottom);
         else if (a === 'del') send({ type: 'delete', i: st.selected });
         else if (a === 'sort') showMenu([
@@ -1269,7 +1268,6 @@
           ['添加', (x, y) => showMenu([
             { label: '添加文件…', act: () => send({ type: 'open' }) },
             { label: '添加文件夹…', act: () => send({ type: 'openFolder' }) },
-            { label: '从 NAS 添加（只读）…', act: () => send({ type: 'openNas' }) },
           ], x, y)],
           ['删除选中', () => send({ type: 'delete', i: st.selected })],
           ['列表管理', (x, y) => openListMenu(x, y)],

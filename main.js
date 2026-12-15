@@ -4,8 +4,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const os = require('os');
-// 飞牛 NAS 只读接入（SMB 只读挂载 → 扫描音频；不提供任何写入能力）
-const nasModule = require('./nas-module');
 let iconv = null;
 try { iconv = require('iconv-lite'); } catch (_e) { /* 无依赖时退回 UTF-8 */ }
 
@@ -420,7 +418,7 @@ ipcMain.handle('win:zoom', () => { const w = wins.main; if (!w) return; w.isMaxi
    早期做法是"临时放大主窗 + 隐藏主界面"，用户看到的就是"主窗口消失了"。
    独立窗口还有个好处：天然可拖动、可移到主窗旁边不被裁切。 */
 let lrcPickReq = null;      // 候选窗当前在给哪首歌配词
-const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 380, h: 272 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 }, nas: { w: 440, h: 372 } };
+const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 380, h: 272 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 } };
 function closeDialog() {
   if (dlgWin && !dlgWin.isDestroyed()) dlgWin.close();
   dlgWin = null;
@@ -472,15 +470,6 @@ function openDialog(kind, skinId) {
 }
 ipcMain.handle('dialog:open', (_e, kind, skinId) => openDialog(String(kind || 'about'), skinId));
 ipcMain.on('dialog:close', () => closeDialog());
-// 飞牛 NAS 只读接入
-nasModule.register();
-// NAS 对话框连上后把歌曲列表回传主窗，由主窗加入播放列表
-ipcMain.on('nas:result', (_e, payload) => {
-  const p = payload || {};
-  if (p.type === 'connected' && Array.isArray(p.list) && wins.main && !wins.main.isDestroyed()) {
-    wins.main.webContents.send('bus:cmd', { type: 'nasTracks', list: p.list, meta: p.meta || {} });
-  }
-});
 ipcMain.handle('dialog:context', () => dlgCtx);
 /* 对话框里点了「确定」选皮肤：先关窗，再把选择结果交给主窗执行（换肤逻辑只在主窗里） */
 ipcMain.on('dialog:pick', (_e, payload) => {

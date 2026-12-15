@@ -226,8 +226,6 @@
       const files = await window.tt.listAudio(dirs[0]);
       if (files.length) A.addFiles(files); else setStatus('该文件夹内没有可播放的音频');
     },
-    // 飞牛 NAS：独立对话框输入账号密码（不写死），只读挂载并扫描音乐
-    openNas() { window.tt.dialogOpen('nas'); },
     addFiles(paths) {
       const ok = paths.filter((p) => AUDIO_RE.test(p));
       if (!ok.length) { setStatus('未找到可播放的音频文件'); return; }
@@ -1977,7 +1975,6 @@
     file: [
       { label: '打开音频文件...', key: 'Ctrl+O', act: () => A.open() },
       { label: '打开文件夹...', act: () => A.openFolder() },
-      { label: '从 NAS 添加音乐（只读）...', act: () => A.openNas() },
       { sep: true },
       { label: '清空播放列表', act: () => A.clearList() },
       { sep: true },
@@ -2707,17 +2704,6 @@
       case 'next': A.next(); break;
       case 'open': A.open(); break;
       case 'openFolder': A.openFolder(); break;
-      case 'openNas': A.openNas(); break;
-      // 飞牛 NAS 对话框连上后回传的歌曲列表（只读挂载点下的路径）
-      case 'nasTracks': {
-        const files = (cmd.list || []).map((x) => (typeof x === 'string' ? x : x.path)).filter(Boolean);
-        if (files.length) {
-          A.addFiles(files);
-          const m = cmd.meta || {};
-          setStatus(`已从 NAS（${m.host || '网络存储'}/${m.share || ''}）读取 ${files.length} 首 · 只读`);
-        } else setStatus('NAS 音乐库里没有找到可播放的音频');
-        break;
-      }
       case 'playAt': A.playAt(cmd.i); break;
       case 'select': state.selected = cmd.i; renderList(); break;
       case 'seek': A.seek(cmd.ratio); break;
