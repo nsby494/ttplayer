@@ -43,8 +43,46 @@
   const box = KIND === 'skin' ? $('skin-dialog')
     : KIND === 'sound' ? $('sound-dialog')
       : KIND === 'lyric' ? $('lyric-dialog')
-        : $('about-dialog');
+        : KIND === 'nas' ? $('nas-dialog')
+          : $('about-dialog');
   if (box) box.classList.remove('hidden');
+
+  /* ---------- 飞牛 NAS 只读连接 ---------- */
+  if (KIND === 'nas') {
+    const setMsg = (text, ok) => {
+      const m = $('nas-msg'); if (!m) return;
+      m.textContent = text || ''; m.classList.toggle('ok', !!ok);
+    };
+    $('nas-close').addEventListener('click', close);
+    $('nas-cancel').addEventListener('click', close);
+    // 预填记住的账号
+    window.tt.nasSavedUser().then((u) => { if (u && $('nas-user')) $('nas-user').value = u.split('@')[0]; }).catch(() => {});
+    $('nas-connect').addEventListener('click', async () => {
+      const opts = {
+        host: $('nas-host').value.trim(),
+        share: $('nas-share').value.trim(),
+        user: $('nas-user').value.trim(),
+        password: $('nas-pass').value,
+        remember: !!$('nas-remember').checked,
+      };
+      setMsg('正在连接并只读扫描音乐，请稍候…', false);
+      $('nas-connect').disabled = true;
+      try {
+        const r = await window.tt.nasConnect(opts);
+        if (!r || !r.ok) { setMsg(r?.error || '连接失败', false); return; }
+        // 把列表交给主窗
+        window.tt.nasResult({ type: 'connected', list: r.list, meta: { host: r.host, share: r.share, user: r.user, reused: !!r.reused } });
+        setMsg(`已读取 ${r.list.length} 首音频（只读），正在加入播放列表…`, true);
+        setTimeout(close, 700);
+      } catch (e) { setMsg('连接异常：' + (e?.message || e), false); }
+      finally { $('nas-connect').disabled = false; }
+    });
+    $('nas-disconnect').addEventListener('click', async () => {
+      await window.tt.nasDisconnect().catch(() => {});
+      setMsg('已断开 NAS 连接', true);
+    });
+    return;
+  }
 
   /* ---------- 环境混响音效 ---------- */
   // 这个窗只改配置（存主进程），真正的卷积在拥有 <audio> 的主窗里做

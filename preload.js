@@ -66,6 +66,15 @@ contextBridge.exposeInMainWorld('tt', {
   listAudio: (folder) => ipcRenderer.invoke('fs:listAudio', folder),
   getPathForFile: (file) => webUtils.getPathForFile(file),
 
+  // 飞牛 NAS 只读接入（挂载只读 / 扫描音频 / 断开 / 记住账号）
+  nasConnect: (opts) => ipcRenderer.invoke('nas:connect', opts),
+  nasStatus: () => ipcRenderer.invoke('nas:status'),
+  nasDisconnect: () => ipcRenderer.invoke('nas:disconnect'),
+  nasSavedUser: () => ipcRenderer.invoke('nas:savedUser'),
+  // 对话框连接成功后把歌曲列表交给主窗；主窗也可监听连接状态
+  nasResult: (payload) => ipcRenderer.send('nas:result', payload),
+  onNasResult: (cb) => ipcRenderer.on('nas:result', (_e, payload) => cb(payload)),
+
   // 播放状态（列表 / 当前曲 / 进度 / 音量 / 模式）持久化
   playerLoad: () => ipcRenderer.invoke('player:load'),
   playerSave: (s) => ipcRenderer.invoke('player:save', s),

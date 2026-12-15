@@ -270,6 +270,28 @@
     </div>
   </div>
 
+  <!-- ============ 飞牛 NAS 只读登录对话框 ============ -->
+  <div id="nas-dialog" class="modal hidden">
+    <div class="modal-box nas-box">
+      <div class="modal-title drag-handle"><span>连接 NAS 音乐库（只读）</span><button class="sysbtn close" id="nas-close" title="关闭">×</button></div>
+      <div class="nas-body">
+        <p class="nas-hint">以只读方式挂载飞牛 NAS 的音乐共享，仅扫描与播放音频，不会对 NAS 做任何写入。</p>
+        <label class="nas-row"><span>NAS 地址</span><input id="nas-host" type="text" value="10.0.0.200" placeholder="例如 10.0.0.200"></label>
+        <label class="nas-row"><span>共享目录</span><input id="nas-share" type="text" value="音乐" placeholder="例如 音乐"></label>
+        <label class="nas-row"><span>账号</span><input id="nas-user" type="text" placeholder="NAS 用户名"></label>
+        <label class="nas-row"><span>密码</span><input id="nas-pass" type="password" placeholder="NAS 密码"></label>
+        <label class="nas-check"><input id="nas-remember" type="checkbox"> 记住账号（密码存入系统钥匙串，不写入程序）</label>
+        <div class="nas-msg" id="nas-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="spacer"></span>
+        <button id="nas-disconnect">断开连接</button>
+        <button id="nas-cancel">取消</button>
+        <button id="nas-connect" class="primary">连接并读取</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ 环境混响音效（右键菜单 → 独立窗口） ============ -->
   <div id="sound-dialog" class="modal hidden">
     <div class="modal-box sound-box">

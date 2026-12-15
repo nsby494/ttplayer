@@ -53,7 +53,7 @@ echo "[3/6] 注入应用代码"
 APP_RES="$APP_BUNDLE/Contents/Resources"
 rm -rf "$APP_RES/default_app.asar"
 mkdir -p "$APP_RES/app"
-cp index.html styles.css renderer.js panel.js dialog.js main.js preload.js skin-engine.js sound-presets.js "$APP_RES/app/"
+cp index.html styles.css renderer.js panel.js dialog.js main.js preload.js skin-engine.js sound-presets.js nas-module.js "$APP_RES/app/"
 cp package.json "$APP_RES/app/"
 # GBK 皮肤名解码依赖
 if [ -d node_modules/iconv-lite ]; then

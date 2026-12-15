@@ -34,6 +34,7 @@
       "dialog.js",
       "skin-engine.js",
       "sound-presets.js",
+      "nas-module.js",
       "assets",
       "skins"
     ]
