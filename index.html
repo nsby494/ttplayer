@@ -295,6 +295,33 @@
     </div>
   </div>
 
+  <!-- ============ 自绘文件选择（添加曲目 / 文件夹，替代卡顿的原生面板） ============ -->
+  <div id="file-dialog" class="modal hidden">
+    <div class="modal-box file-box">
+      <div class="modal-title drag-handle">
+        <span id="file-title">打开音频文件</span>
+        <button class="sysbtn close" id="file-close" title="关闭">×</button>
+      </div>
+      <div class="file-body">
+        <div class="file-bar">
+          <button id="file-up" title="上层目录">↑ 上层</button>
+          <div class="file-path" id="file-path"></div>
+          <button id="file-home" title="家目录">⌂ 家目录</button>
+        </div>
+        <div class="file-roots" id="file-roots"></div>
+        <div class="file-list" id="file-list" tabindex="0"></div>
+        <div class="file-msg" id="file-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="file-sel" id="file-sel"></span>
+        <span class="spacer"></span>
+        <button id="file-folder" class="hidden">选择当前文件夹</button>
+        <button id="file-cancel">取消</button>
+        <button id="file-ok" class="primary">打开</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ 环境混响音效（右键菜单 → 独立窗口） ============ -->
   <div id="sound-dialog" class="modal hidden">
     <div class="modal-box sound-box">

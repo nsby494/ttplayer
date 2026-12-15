@@ -832,6 +832,45 @@ html[data-role="main"] .modal { display: none !important; }
 .nas-msg.ok { color: #2f7d46; }
 .nas-box .modal-footer { justify-content: flex-end; gap: 8px; padding: 10px 18px 14px; }
 
+/* ============ 自绘文件选择窗（替代卡顿的原生 NSOpenPanel） ============ */
+html[data-role="dialog"]:not([data-kind="file"]) #file-dialog { display: none !important; }
+html[data-role="dialog"] .modal-box .file-body { flex: 1; min-height: 0; }
+.file-box { width: 600px; }
+.file-body { display: flex; flex-direction: column; padding: 8px 10px 6px; color: #2b4a6b; font-size: 12px; }
+.file-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.file-bar button, .file-roots button {
+  height: 24px; padding: 0 9px; font-size: 11px; white-space: nowrap;
+  background: linear-gradient(180deg, #f4f8fd, #cddff0);
+  border: 1px solid #8fa9c4; border-radius: 2px; color: #29476a;
+}
+.file-bar button:hover, .file-roots button:hover { background: #ddeaf7; }
+.file-path {
+  flex: 1; min-width: 0; height: 24px; line-height: 22px; padding: 0 8px; box-sizing: border-box;
+  border: 1px solid #a8bdd4; border-radius: 2px; background: #fff; color: #40597a; font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.file-roots { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.file-roots button.cur { background: linear-gradient(180deg, #6f9ec9, #3c6d9e); color: #fff; border-color: #2f5c8a; }
+.file-list {
+  flex: 1; min-height: 0; overflow-y: auto; background: #fff;
+  border: 1px solid #9db4cc; border-radius: 2px; outline: none;
+}
+.file-list::-webkit-scrollbar { width: 7px; }
+.file-list::-webkit-scrollbar-thumb { background: rgba(80,110,145,.45); border-radius: 3px; }
+.file-item {
+  display: flex; align-items: center; gap: 7px; padding: 4px 9px; font-size: 11.5px; color: #2b4a6b;
+  border-bottom: 1px solid #eef3f8; white-space: nowrap; cursor: default;
+}
+.file-item:hover { background: #e8f1fa; }
+.file-item.sel { background: #3c6d9e; color: #fff; }
+.file-item .fi-ico { flex: none; width: 14px; text-align: center; opacity: .85; }
+.file-item .fi-name { overflow: hidden; text-overflow: ellipsis; }
+.file-item .fi-tag { margin-left: auto; flex: none; font-size: 10px; opacity: .6; }
+.file-empty { padding: 22px; text-align: center; color: #8098b3; font-size: 11px; }
+.file-msg { min-height: 16px; margin-top: 4px; font-size: 11px; color: #b0413e; }
+.file-sel { font-size: 11px; color: #587499; }
+.file-box .modal-footer { padding: 8px 10px; }
+
 /* ============ 列表窗内弹窗（新建 / 重命名 / 确认）与轻提示 ============ */
 .list-modal {
   position: fixed; inset: 0; z-index: 2600; padding: 10px; box-sizing: border-box;

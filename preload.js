@@ -45,11 +45,16 @@ contextBridge.exposeInMainWorld('tt', {
   openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
   openLrc: () => ipcRenderer.invoke('dialog:openLrc'),
 
-  // 独立对话框窗口（关于 / 选择皮肤）
-  dialogOpen: (kind, skinId) => ipcRenderer.invoke('dialog:open', kind, skinId),
+  // 独立对话框窗口（关于 / 选择皮肤 / 自绘文件选择）
+  dialogOpen: (kind, skinId, payload) => ipcRenderer.invoke('dialog:open', kind, skinId, payload),
   dialogClose: () => ipcRenderer.send('dialog:close'),
   dialogContext: () => ipcRenderer.invoke('dialog:context'),
   dialogPick: (id) => ipcRenderer.send('dialog:pick', { id }),
+
+  // 自绘文件选择窗：异步列目录、提交结果、复用窗口时重置模式
+  fsList: (dir) => ipcRenderer.invoke('fs:list', dir),
+  filePick: (paths) => ipcRenderer.send('file:pick', { paths }),
+  onFileInit: (cb) => ipcRenderer.on('file:init', (_e, mode, start) => cb(mode, start)),
 
   // 「关于」：版本/作者/项目地址（单一来源在主进程）
   appInfo: () => ipcRenderer.invoke('app:info'),

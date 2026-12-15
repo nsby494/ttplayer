@@ -14,7 +14,8 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.2（最新）** | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一 | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
+| **v1.0.3（最新）** | 自绘文件选择窗，添加曲目/文件夹不再卡顿 | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
+| v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一 | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
 | v1.0.0（旧版，保留下载） | 首个正式版本 | [TTPlayer-v1.0.0.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.0/TTPlayer-v1.0.0.dmg) |
 
 全部版本见 [Releases 页面](https://github.com/nsby494/ttplayer/releases)。
@@ -69,6 +70,11 @@ npm run dist      # 生成 .dmg / .zip
 - `.workbuddy/`：开发期测试脚本与工具（非运行必需）
 
 ## 更新记录
+
+### v1.0.3
+- 添加本地曲目 / 文件夹改为自绘文件选择窗：主进程异步读取目录、复用预热窗口，避开 macOS 原生 `NSOpenPanel` 展示时 1.5~2 秒的同步阻塞（原先会冻结整个应用）
+- 支持目录浏览、常用位置快捷跳转、上层/家目录、音频过滤、多选（⌘/Ctrl、Shift）、文件夹模式与取消/关闭兜底
+- 实测首次打开约 150ms、再次打开约 16ms，主进程事件循环无阻塞
 
 ### v1.0.2
 - 新增 NAS 音乐库只读接入：SMB 只读挂载、账号密码弹窗输入（不预置地址/目录）、`smb://` 地址规整、445 端口预检与 macOS 本地网络权限声明

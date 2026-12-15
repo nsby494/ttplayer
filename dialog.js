@@ -44,7 +44,8 @@
     : KIND === 'sound' ? $('sound-dialog')
       : KIND === 'lyric' ? $('lyric-dialog')
         : KIND === 'nas' ? $('nas-dialog')
-          : $('about-dialog');
+          : KIND === 'file' ? $('file-dialog')
+            : $('about-dialog');
   if (box) box.classList.remove('hidden');
 
   /* ---------- 飞牛 NAS 只读连接 ---------- */
@@ -91,6 +92,108 @@
       setMsg('已断开 NAS 连接', true);
     });
     return;
+  }
+
+  /* ---------- 自绘文件选择 ----------
+     原生 NSOpenPanel 展示要 1.5~2 秒且同步冻结主进程；这里改成主进程异步 readdir
+     + 复用预热好的对话框窗口，出现只要几十毫秒，也不阻塞其它窗口。 */
+  if (KIND === 'file') { initFilePicker(); return; }
+  async function initFilePicker() {
+    const listEl = $('file-list'), pathEl = $('file-path'), msgEl = $('file-msg'),
+      rootsEl = $('file-roots'), selEl = $('file-sel'), okBtn = $('file-ok'), folderBtn = $('file-folder');
+    let mode = 'files', cwd = '', parent = '', home = '', roots = [], entries = [];
+    let selected = new Set(), lastIdx = -1, booted = false, seq = 0;
+
+    const setMsg = (t) => { if (msgEl) msgEl.textContent = t || ''; };
+    const showSel = () => {
+      if (selEl) selEl.textContent = mode === 'files'
+        ? (selected.size ? `已选 ${selected.size} 首` : '可多选：⌘/Ctrl 点选，Shift 连选')
+        : '进入目录后点「选择当前文件夹」';
+    };
+    const paintRoots = () => {
+      rootsEl.innerHTML = roots.map((r) => `<button data-p="${esc(r.path)}" class="${r.path === cwd ? 'cur' : ''}">${esc(r.name)}</button>`).join('');
+      rootsEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => load(b.dataset.p)));
+    };
+    const paintSel = () => {
+      listEl.querySelectorAll('.file-item').forEach((el) => {
+        const e = entries[+el.dataset.i];
+        if (e) el.classList.toggle('sel', selected.has(e.path));
+      });
+      showSel();
+    };
+    const paint = () => {
+      pathEl.textContent = cwd;
+      paintRoots();
+      if (!entries.length) listEl.innerHTML = '<div class="file-empty">这个目录里没有子文件夹或音频文件</div>';
+      else {
+        listEl.innerHTML = entries.map((e, i) =>
+          `<div class="file-item ${selected.has(e.path) ? 'sel' : ''}" data-i="${i}" title="${esc(e.name)}">` +
+          `<span class="fi-ico">${e.dir ? '▸' : '♪'}</span><span class="fi-name">${esc(e.name)}</span>` +
+          (e.dir ? '<span class="fi-tag">目录</span>' : '') + '</div>').join('');
+        listEl.querySelectorAll('.file-item').forEach((el) => {
+          const i = +el.dataset.i;
+          el.addEventListener('click', (ev) => select(i, ev));
+          el.addEventListener('dblclick', () => dbl(i));
+        });
+      }
+      showSel();
+    };
+    const select = (i, ev) => {
+      const e = entries[i]; if (!e) return;
+      if (e.dir) { load(e.path); return; }               // 点目录 = 进入
+      if (ev.shiftKey && lastIdx >= 0) {
+        const [a, b] = [Math.min(lastIdx, i), Math.max(lastIdx, i)];
+        for (let j = a; j <= b; j++) if (entries[j] && !entries[j].dir) selected.add(entries[j].path);
+      } else if (ev.metaKey || ev.ctrlKey) {
+        if (selected.has(e.path)) selected.delete(e.path); else selected.add(e.path);
+      } else { selected.clear(); selected.add(e.path); }
+      lastIdx = i;
+      paintSel();
+    };
+    const dbl = (i) => {
+      const e = entries[i]; if (!e) return;
+      if (e.dir) { load(e.path); return; }
+      if (mode === 'files') { selected.clear(); selected.add(e.path); commit([...selected]); }
+    };
+    const load = async (dir) => {
+      const my = ++seq;
+      setMsg('');
+      let r;
+      try { r = await window.tt.fsList(dir); } catch (_err) { setMsg('读取目录失败'); return; }
+      if (my !== seq) return;   // 快速连点时只认最后一次
+      cwd = r.cwd; parent = r.parent; home = r.home; roots = r.roots || [];
+      entries = r.entries || [];
+      selected.clear(); lastIdx = -1;
+      if (r.error) setMsg(r.error);
+      paint();
+      listEl.scrollTop = 0;
+    };
+    const commit = (paths) => { window.tt.filePick(paths); };
+
+    $('file-close').addEventListener('click', close);
+    $('file-cancel').addEventListener('click', () => commit([]));
+    $('file-up').addEventListener('click', () => { if (parent && parent !== cwd) load(parent); });
+    $('file-home').addEventListener('click', () => load(home));
+    okBtn.addEventListener('click', () => commit(mode === 'folder' ? [cwd] : [...selected]));
+    folderBtn.addEventListener('click', () => commit([cwd]));
+    listEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') okBtn.click();
+      else if (e.key === 'Backspace') { $('file-up').click(); e.preventDefault(); }
+    });
+
+    const boot = (m, start) => {
+      mode = m === 'folder' ? 'folder' : 'files';
+      booted = true;
+      $('file-title').textContent = mode === 'folder' ? '选择音乐文件夹' : '打开音频文件';
+      folderBtn.classList.toggle('hidden', mode !== 'folder');
+      okBtn.textContent = mode === 'folder' ? '打开当前目录' : '打开';
+      load(start || home);
+    };
+    // 首次加载从窗口上下文取模式；窗口被复用（纯 show）时主进程发 file:init 重置
+    window.tt.onFileInit((m, start) => boot(m, start));
+    window.tt.dialogContext().then((c) => {
+      if (!booted) boot(c && c.fileMode, c && c.fileStart);
+    }).catch(() => { if (!booted) boot('files', ''); });
   }
 
   /* ---------- 环境混响音效 ---------- */

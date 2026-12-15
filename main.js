@@ -188,6 +188,7 @@ let settingPanelSize = false;      // 程序化改尺寸期间不要把它当成
 let dlgWin = null;
 let dlgCtx = { kind: '', skinId: '' };
 let dlgLoadedKind = '';   // 当前对话框窗口已经加载并初始化好的 kind
+let pendingFilePick = null; // 自绘文件选择窗等待中的 Promise（替代原生 NSOpenPanel）
 let dlgWarming = false;    // 预热期间不要 show
 function loadLayout() { try { return JSON.parse(fs.readFileSync(LAYOUT_FILE, 'utf8')); } catch (_e) { return {}; } }
 function saveLayout() {
@@ -440,12 +441,14 @@ ipcMain.handle('win:zoom', () => { const w = wins.main; if (!w) return; w.isMaxi
    早期做法是"临时放大主窗 + 隐藏主界面"，用户看到的就是"主窗口消失了"。
    独立窗口还有个好处：天然可拖动、可移到主窗旁边不被裁切。 */
 let lrcPickReq = null;      // 候选窗当前在给哪首歌配词
-const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 420, h: 330 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 }, nas: { w: 440, h: 410 } };
+const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 420, h: 330 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 }, nas: { w: 440, h: 410 }, file: { w: 600, h: 448 } };
 function closeDialog() {
   // 隐藏而不是销毁：下次打开复用同一个 Chromium 渲染进程，省掉新建窗口 + 冷加载的卡顿。
   // NAS 与歌词候选窗不保留 DOM 状态（密码框 / 上次搜索结果），下次强制重载。
   if (dlgWin && !dlgWin.isDestroyed()) dlgWin.hide();
   if (dlgLoadedKind === 'nas' || dlgLoadedKind === 'lyric') dlgLoadedKind = '';
+  // 用户直接关掉文件选择窗（× / Esc）时，也要把等待中的 Promise 收尾，不能让它悬着
+  if (pendingFilePick) { const p = pendingFilePick; pendingFilePick = null; p.resolve([]); }
 }
 function dialogBounds(def) {
   const mb = (wins.main && !wins.main.isDestroyed()) ? wins.main.getBounds() : { x: 200, y: 140, width: 322, height: 146 };
@@ -480,13 +483,14 @@ function createDialogWindow(def) {
   });
   return win;
 }
-function openDialog(kind, skinId) {
+function openDialog(kind, skinId, payload) {
   dlgWarming = false;   // 用户已经主动打开了，预热阶段结束（防止被打断的预热卡住 show）
   const k = DLG_DEFS[kind] ? kind : 'about';
   const def = DLG_DEFS[k];
   dlgCtx = {
     kind: k,
     skinId: String(skinId || ''),
+    ...(payload && typeof payload === 'object' ? payload : {}),
     // 迷你模式下主窗是隐藏的，关掉对话框不能把主窗弹出来
     mainVisible: !!(wins.main && !wins.main.isDestroyed() && wins.main.isVisible()),
     // 候选窗要知道在给哪首歌配词（时长用于排序打分）
@@ -496,7 +500,11 @@ function openDialog(kind, skinId) {
   if (!win || win.isDestroyed()) { win = createDialogWindow(def); dlgWin = win; dlgLoadedKind = ''; }
   win.setBounds(dialogBounds(def));
   // 内容还是这个 kind 且已初始化好 → 纯 show，没有加载开销
-  if (dlgLoadedKind === k && k !== 'lyric') { win.show(); win.focus(); return true; }
+  if (dlgLoadedKind === k && k !== 'lyric') {
+    // 文件窗复用时把「选文件 / 选文件夹」模式与起始目录重新推给渲染进程
+    if (k === 'file') { try { win.webContents.send('file:init', dlgCtx.fileMode, dlgCtx.fileStart); } catch (_e) { /* ignore */ } }
+    win.show(); win.focus(); return true;
+  }
   dlgLoadedKind = '';
   let revealed = false;
   const reveal = () => {
@@ -523,7 +531,7 @@ function warmDialog() {
   });
   win.loadFile(path.join(__dirname, 'index.html'), { query: { win: 'dialog', kind: 'sound' } });
 }
-ipcMain.handle('dialog:open', (_e, kind, skinId) => openDialog(String(kind || 'about'), skinId));
+ipcMain.handle('dialog:open', (_e, kind, skinId, payload) => openDialog(String(kind || 'about'), skinId, payload));
 ipcMain.on('dialog:close', () => closeDialog());
 
 /* 「关于」窗读取版本/作者/项目地址，并允许点击项目链接（仅放开本项目 GitHub 地址） */
@@ -873,17 +881,74 @@ function askOpen(opts) {
   return parent ? dialog.showOpenDialog(parent, opts) : dialog.showOpenDialog(opts);
 }
 
-ipcMain.handle('dialog:openAudio', async () => {
-  const result = await askOpen({
-    title: '打开音频文件',
-    filters: [{ name: '音频文件', extensions: AUDIO_EXT }, { name: '所有文件', extensions: ['*'] }],
-    properties: ['openFile', 'multiSelections'],
-  });
-  return result.canceled ? [] : result.filePaths;
-});
-ipcMain.handle('dialog:openFolder', async () => {
-  const result = await askOpen({ title: '选择音乐文件夹', properties: ['openDirectory'] });
-  return result.canceled ? [] : result.filePaths;
+/* ---------- 文件选择（自绘窗口，不再用原生 NSOpenPanel） ----------
+   macOS 的 NSOpenPanel 每次展示要 1.5~2 秒，而且是同步调用，会把主进程事件循环
+   整个冻住（所有窗口一起卡）。改成复用预热对话框窗口 + 主进程异步 readdir：
+   出现时间降到几十毫秒，且不阻塞任何窗口。
+   对外仍保持 dialog:openAudio / dialog:openFolder 返回 Promise<string[]>，
+   渲染进程的 A.open() / A.openFolder() 完全不用改。 */
+function openFilePicker(mode) {
+  if (pendingFilePick) {
+    if (dlgWin && !dlgWin.isDestroyed()) { dlgWin.show(); dlgWin.focus(); }
+    return pendingFilePick.promise;
+  }
+  let resolve;
+  const promise = new Promise((r) => { resolve = r; });
+  pendingFilePick = { resolve, promise };
+  const start = app.getPath('music') || app.getPath('home');
+  openDialog('file', '', { fileMode: mode === 'folder' ? 'folder' : 'files', fileStart: start });
+  return promise;
+}
+function finishFilePick(paths) {
+  const p = pendingFilePick;
+  if (!p) return;
+  pendingFilePick = null;
+  closeDialog();
+  const showMain = dlgCtx.mainVisible;
+  if (showMain && !groupMinimized && wins.main && !wins.main.isDestroyed()) { wins.main.show(); wins.main.focus(); }
+  p.resolve(Array.isArray(paths) ? paths.filter((x) => typeof x === 'string').slice(0, 20000) : []);
+}
+ipcMain.on('file:pick', (_e, payload) => finishFilePick(payload && payload.paths));
+ipcMain.handle('dialog:openAudio', () => openFilePicker('files'));
+ipcMain.handle('dialog:openFolder', () => openFilePicker('folder'));
+
+/* 自绘文件窗的目录内容：只列目录与音频文件，隐藏点文件；全程只读 */
+const FILE_AUDIO_RE = new RegExp('\\.(' + AUDIO_EXT.join('|') + ')$', 'i');
+function fileRoots() {
+  const pairs = [
+    ['家目录', app.getPath('home')],
+    ['音乐', app.getPath('music')],
+    ['桌面', app.getPath('desktop')],
+    ['下载', app.getPath('downloads')],
+    ['文稿', app.getPath('documents')],
+  ];
+  const out = pairs.filter(([, p]) => p && fs.existsSync(p)).map(([name, p]) => ({ name, path: p }));
+  if (fs.existsSync('/Volumes')) out.push({ name: '外置磁盘', path: '/Volumes' });
+  return out;
+}
+ipcMain.handle('fs:list', async (_e, dir) => {
+  const home = app.getPath('home');
+  let cwd = path.resolve(String(dir || home));
+  if (!path.isAbsolute(cwd)) cwd = home;
+  const base = { cwd, parent: path.dirname(cwd), home, roots: fileRoots() };
+  try {
+    const ents = await fs.promises.readdir(cwd, { withFileTypes: true });
+    const entries = [];
+    for (const e of ents) {
+      if (e.name.startsWith('.')) continue;
+      let isDir = e.isDirectory();
+      if (e.isSymbolicLink()) {
+        try { isDir = (await fs.promises.stat(path.join(cwd, e.name))).isDirectory(); } catch (_err) { continue; }
+      }
+      const audio = !isDir && FILE_AUDIO_RE.test(e.name);
+      if (!isDir && !audio) continue;   // 非音频文件不显示，列表更干净
+      entries.push({ name: e.name, path: path.join(cwd, e.name), dir: isDir, audio });
+    }
+    entries.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name, 'zh-CN') : (a.dir ? -1 : 1)));
+    return { ...base, entries };
+  } catch (err) {
+    return { ...base, entries: [], error: err && err.code === 'EACCES' ? '无权访问此目录' : '无法读取此目录' };
+  }
 });
 // 手动指定歌词文件：名字和音频对不上时的兜底入口
 ipcMain.handle('dialog:openLrc', async () => {
