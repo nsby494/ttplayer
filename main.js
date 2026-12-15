@@ -1,9 +1,20 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, screen, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen, net, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const os = require('os');
+// 飞牛 NAS 只读接入（SMB 只读挂载 → 扫描音频；不提供任何写入能力）
+const nasModule = require('./nas-module');
+
+/* 关于信息：版本号/作者/项目地址只认 package.json，应用内弹窗与 macOS 原生关于面板共用这一份 */
+const APP_PKG = require('./package.json');
+const APP_META = {
+  name: '千千静听 TTPlayer',
+  author: APP_PKG.author || 'nsby494',
+  repo: (APP_PKG.repository && APP_PKG.repository.url) || 'https://github.com/nsby494/ttplayer',
+};
+function appInfo() { return { ...APP_META, version: APP_PKG.version || app.getVersion() }; }
 let iconv = null;
 try { iconv = require('iconv-lite'); } catch (_e) { /* 无依赖时退回 UTF-8 */ }
 
@@ -176,6 +187,8 @@ let settingPanelSize = false;      // 程序化改尺寸期间不要把它当成
 /* 对话框（关于 / 选择皮肤）是独立窗口，不放进 wins（不参与布局记忆与整组拖动） */
 let dlgWin = null;
 let dlgCtx = { kind: '', skinId: '' };
+let dlgLoadedKind = '';   // 当前对话框窗口已经加载并初始化好的 kind
+let dlgWarming = false;    // 预热期间不要 show
 function loadLayout() { try { return JSON.parse(fs.readFileSync(LAYOUT_FILE, 'utf8')); } catch (_e) { return {}; } }
 function saveLayout() {
   const miniUp = !!(wins.mini && !wins.mini.isDestroyed() && wins.mini.isVisible());
@@ -304,6 +317,13 @@ function createWindow(role) {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  // macOS 原生「关于」与程序内弹窗显示同一份内容，避免一处 1.0.1、一处 33.4.11
+  app.setAboutPanelOptions({
+    applicationName: APP_META.name,
+    applicationVersion: APP_PKG.version || app.getVersion(),
+    copyright: `作者：${APP_META.author}`,
+    credits: `支持 .skn 原生皮肤 · 歌词秀 · 10 段均衡器\n项目地址：${APP_META.repo}`,
+  });
   layout = loadLayout();
   // 皮肤模式下的拉伸量跟着布局一起存：同一台机器重开，列表/歌词窗还是你拉出来的那个大小
   if (layout && layout._skinpad && typeof layout._skinpad === 'object') {
@@ -327,6 +347,8 @@ app.whenReady().then(() => {
   if (wins.eq && visible('eq', false)) wins.eq.show();
   if (wins.lyric && visible('lyric', false)) wins.lyric.show();
   if (wins.mini && visible('mini', false)) { wins.mini.show(); if (wins.main) wins.main.hide(); }
+  // 界面稳定后再预热对话框窗口，避开启动高峰（不抢主窗的加载资源）
+  setTimeout(() => { try { warmDialog(); } catch (_e) { /* ignore */ } }, 1500);
   // 点 Dock 图标（应用激活）：把最小化的一组窗口恢复出来
   app.on('activate', () => {
     if (!wins.main || wins.main.isDestroyed()) { createWindow('main'); wins.main.show(); wins.main.focus(); echoPanels(); return; }
@@ -418,34 +440,25 @@ ipcMain.handle('win:zoom', () => { const w = wins.main; if (!w) return; w.isMaxi
    早期做法是"临时放大主窗 + 隐藏主界面"，用户看到的就是"主窗口消失了"。
    独立窗口还有个好处：天然可拖动、可移到主窗旁边不被裁切。 */
 let lrcPickReq = null;      // 候选窗当前在给哪首歌配词
-const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 380, h: 272 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 } };
+const DLG_DEFS = { skin: { w: 560, h: 412 }, about: { w: 420, h: 330 }, sound: { w: 540, h: 362 }, lyric: { w: 580, h: 424 }, nas: { w: 440, h: 410 } };
 function closeDialog() {
-  if (dlgWin && !dlgWin.isDestroyed()) dlgWin.close();
-  dlgWin = null;
+  // 隐藏而不是销毁：下次打开复用同一个 Chromium 渲染进程，省掉新建窗口 + 冷加载的卡顿。
+  // NAS 与歌词候选窗不保留 DOM 状态（密码框 / 上次搜索结果），下次强制重载。
+  if (dlgWin && !dlgWin.isDestroyed()) dlgWin.hide();
+  if (dlgLoadedKind === 'nas' || dlgLoadedKind === 'lyric') dlgLoadedKind = '';
 }
-function openDialog(kind, skinId) {
-  const k = DLG_DEFS[kind] ? kind : 'about';
-  const def = DLG_DEFS[k];
-  // 歌词候选窗每次都要按当前歌曲重新搜，不能复用旧窗口
-  const reuse = dlgWin && !dlgWin.isDestroyed() && dlgCtx.kind === k && k !== 'lyric';
-  dlgCtx = {
-    kind: k,
-    skinId: String(skinId || ''),
-    // 迷你模式下主窗是隐藏的，关掉对话框不能把主窗弹出来
-    mainVisible: !!(wins.main && !wins.main.isDestroyed() && wins.main.isVisible()),
-    // 候选窗要知道在给哪首歌配词（时长用于排序打分）
-    lrcReq: k === 'lyric' ? lrcPickReq : null,
-  };
-  if (reuse) { dlgWin.show(); dlgWin.focus(); return true; }
-  if (dlgWin && !dlgWin.isDestroyed()) { dlgWin.destroy(); dlgWin = null; }
+function dialogBounds(def) {
   const mb = (wins.main && !wins.main.isDestroyed()) ? wins.main.getBounds() : { x: 200, y: 140, width: 322, height: 146 };
   let x = Math.round(mb.x + (mb.width - def.w) / 2);
   let y = Math.round(mb.y + mb.height + 10);
   const wa = screen.getDisplayMatching(mb).workArea;
   x = Math.max(wa.x + 8, Math.min(x, wa.x + wa.width - def.w - 8));
   y = Math.max(wa.y + 8, Math.min(y, wa.y + wa.height - def.h - 8));
-  dlgWin = new BrowserWindow({
-    x, y, width: def.w, height: def.h,
+  return { x, y, width: def.w, height: def.h };
+}
+function createDialogWindow(def) {
+  const win = new BrowserWindow({
+    ...dialogBounds(def),
     frame: false, transparent: false, hasShadow: true, resizable: false,
     backgroundColor: '#cfdcea',
     acceptFirstMouse: true, show: false, skipTaskbar: true,
@@ -459,17 +472,83 @@ function openDialog(kind, skinId) {
       sandbox: false,
     },
   });
-  dlgWin.loadFile(path.join(__dirname, 'index.html'), { query: { win: 'dialog', kind: k } });
-  dlgWin.once('ready-to-show', () => { if (dlgWin && !dlgWin.isDestroyed()) { dlgWin.show(); dlgWin.focus(); } });
-  dlgWin.on('closed', () => {
-    dlgWin = null;
+  win.on('closed', () => {
+    if (dlgWin === win) dlgWin = null;
+    dlgLoadedKind = '';
     if (!dlgCtx.mainVisible || groupMinimized) return;
     if (wins.main && !wins.main.isDestroyed()) { wins.main.show(); wins.main.focus(); }
   });
+  return win;
+}
+function openDialog(kind, skinId) {
+  dlgWarming = false;   // 用户已经主动打开了，预热阶段结束（防止被打断的预热卡住 show）
+  const k = DLG_DEFS[kind] ? kind : 'about';
+  const def = DLG_DEFS[k];
+  dlgCtx = {
+    kind: k,
+    skinId: String(skinId || ''),
+    // 迷你模式下主窗是隐藏的，关掉对话框不能把主窗弹出来
+    mainVisible: !!(wins.main && !wins.main.isDestroyed() && wins.main.isVisible()),
+    // 候选窗要知道在给哪首歌配词（时长用于排序打分）
+    lrcReq: k === 'lyric' ? lrcPickReq : null,
+  };
+  let win = dlgWin;
+  if (!win || win.isDestroyed()) { win = createDialogWindow(def); dlgWin = win; dlgLoadedKind = ''; }
+  win.setBounds(dialogBounds(def));
+  // 内容还是这个 kind 且已初始化好 → 纯 show，没有加载开销
+  if (dlgLoadedKind === k && k !== 'lyric') { win.show(); win.focus(); return true; }
+  dlgLoadedKind = '';
+  let revealed = false;
+  const reveal = () => {
+    if (revealed || dlgWarming || win !== dlgWin || win.isDestroyed()) return;
+    revealed = true; win.show(); win.focus(); dlgLoadedKind = k;
+  };
+  win.once('ready-to-show', reveal);
+  setTimeout(reveal, 600);   // 隐藏窗口偶尔不发 ready-to-show 的兜底
+  win.loadFile(path.join(__dirname, 'index.html'), { query: { win: 'dialog', kind: k } });
   return true;
+}
+/** 启动完成后预热一个隐藏的对话框窗口，把 Chromium 渲染进程 / HTML / CSS 提前备好。
+    只占一个隐藏窗口，用户第一次右键打开音效窗时不必再冷创建。 */
+function warmDialog() {
+  if (dlgWin && !dlgWin.isDestroyed()) return;
+  dlgWarming = true;
+  // 直接预热最常右键打开的音效窗，让它第一次就能纯 show，不必再等一次导航
+  const win = createDialogWindow(DLG_DEFS.sound);
+  dlgWin = win; dlgLoadedKind = '';
+  win.webContents.once('did-finish-load', () => {
+    dlgWarming = false;
+    // 预热期间用户若已打开过别的窗口，dlgCtx.kind 会变，此时不要误标成 sound
+    if (dlgWin === win && !win.isDestroyed() && !dlgCtx.kind) dlgLoadedKind = 'sound';
+  });
+  win.loadFile(path.join(__dirname, 'index.html'), { query: { win: 'dialog', kind: 'sound' } });
 }
 ipcMain.handle('dialog:open', (_e, kind, skinId) => openDialog(String(kind || 'about'), skinId));
 ipcMain.on('dialog:close', () => closeDialog());
+
+/* 「关于」窗读取版本/作者/项目地址，并允许点击项目链接（仅放开本项目 GitHub 地址） */
+ipcMain.handle('app:info', () => appInfo());
+ipcMain.handle('app:openExternal', (_e, url) => {
+  try {
+    const u = new URL(String(url));
+    const base = new URL(APP_META.repo);
+    if (u.protocol !== 'https:' || u.host !== base.host) return false;
+    const path = u.pathname.replace(/\/+$/, '');
+    const basePath = base.pathname.replace(/\/+$/, '');
+    if (path !== basePath && !path.startsWith(basePath + '/')) return false;
+    shell.openExternal(u.href);
+    return true;
+  } catch (_e) { return false; }
+});
+// 飞牛 NAS 只读接入
+nasModule.register();
+// NAS 对话框连上后把歌曲列表回传主窗，由主窗加入播放列表
+ipcMain.on('nas:result', (_e, payload) => {
+  const p = payload || {};
+  if (p.type === 'connected' && Array.isArray(p.list) && wins.main && !wins.main.isDestroyed()) {
+    wins.main.webContents.send('bus:cmd', { type: 'nasTracks', list: p.list, meta: p.meta || {} });
+  }
+});
 ipcMain.handle('dialog:context', () => dlgCtx);
 /* 对话框里点了「确定」选皮肤：先关窗，再把选择结果交给主窗执行（换肤逻辑只在主窗里） */
 ipcMain.on('dialog:pick', (_e, payload) => {
@@ -1965,8 +2044,10 @@ ipcMain.handle('player:load', () => {
     title: typeof x.title === 'string' && x.title ? x.title : path.basename(x.path, path.extname(x.path)),
     artist: typeof x.artist === 'string' ? x.artist : '',
     duration: typeof x.duration === 'string' ? x.duration : '--:--',
-    // 文件被移动/删除也要把条目留在列表里（只是标灰），静默丢歌比失效更让人困惑
-    missing: !fs.existsSync(x.path),
+    // 启动阶段一律信任本地记录，不逐条 stat：近千首 NAS 曲目会做上千次同步文件
+    // 系统探测（挂载点已卸载时尤其慢），把窗口整个卡住。失效校验改由启动完成后的
+    // player:verify 分批异步进行，见渲染进程 syncStoredLists()。
+    missing: false,
   });
   const cleanItems = (arr) => (Array.isArray(arr) ? arr.filter((x) => x && typeof x.path === 'string' && x.path).map(cleanItem) : []);
   // 多列表：内置「收藏 / 默认」永远补齐；老版本只有一份 playlist → 装进「默认」
@@ -1981,7 +2062,10 @@ ipcMain.handle('player:load', () => {
       const builtin = id === 'fav' ? 'fav' : id === 'default' ? 'default' : undefined;
       const rawName = typeof l.name === 'string' ? l.name.trim().slice(0, 24) : '';
       const name = builtin === 'fav' ? '收藏' : (rawName || (builtin === 'default' ? '默认' : '列表'));
-      lists.push({ id, name, ...(builtin ? { builtin } : {}), items: cleanItems(l.items) });
+      // NAS 列表的两个标记必须读回来：否则重启后它退化成普通列表，重连时会再建一条
+      const kind = l.kind === 'nas' ? 'nas' : undefined;
+      const nasKey = typeof l.nasKey === 'string' ? l.nasKey.slice(0, 160) : undefined;
+      lists.push({ id, name, ...(builtin ? { builtin } : {}), ...(kind ? { kind } : {}), ...(nasKey ? { nasKey } : {}), items: cleanItems(l.items) });
     }
   }
   if (!lists.some((l) => l.id === 'default')) {
@@ -1992,9 +2076,11 @@ ipcMain.handle('player:load', () => {
   const playlist = (lists.find((l) => l.id === activeList) || lists[0]).items;
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const lrcMap = {};
+  // 同样不做 existsSync：歌词路径可能指向已卸载的 NAS 挂载点，逐条探测会拖慢启动。
+  // 上限 500 条，加载歌词时本来就有 try/catch 兜底。
   if (raw.lrcMap && typeof raw.lrcMap === 'object') {
-    for (const [k, v] of Object.entries(raw.lrcMap)) {
-      if (typeof k === 'string' && typeof v === 'string' && k && v && fs.existsSync(v)) lrcMap[k] = v;
+    for (const [k, v] of Object.entries(raw.lrcMap).slice(0, 500)) {
+      if (typeof k === 'string' && typeof v === 'string' && k && v) lrcMap[k] = v;
     }
   }
   const lrcTiming = {};
@@ -2045,6 +2131,22 @@ ipcMain.handle('player:save', (_e, s) => writePlayerState(s));
 // 窗口卸载时用 send（不等回执）：invoke 的 promise 可能来不及完成窗口就没了
 ipcMain.on('player:saveNow', (_e, s) => { writePlayerState(s); });
 
+/* 启动完成后的异步失效校验：分批让出事件循环，不阻塞主进程与其它窗口。
+   渲染进程同步完本地曲目后拿这份结果标记灰条；NAS 列表不走这里（整列离线判定）。 */
+ipcMain.handle('player:verify', async (_e, paths) => {
+  const arr = Array.isArray(paths) ? paths.slice(0, 20000) : [];
+  const missing = [];
+  for (let i = 0; i < arr.length; i += 200) {
+    for (const p of arr.slice(i, i + 200)) {
+      if (typeof p !== 'string' || !p) continue;
+      try { await fs.promises.access(p, fs.constants.R_OK); } catch (_err) { missing.push(p); }
+    }
+    // 每批之间把事件循环让出去，IPC / UI 不会被这批校验饿死
+    await new Promise((r) => setImmediate(r));
+  }
+  return missing;
+});
+
 function writePlayerState(s) {
   if (!s || (!Array.isArray(s.playlist) && !Array.isArray(s.lists))) return false;
   const cleanListItems = (arr) => (Array.isArray(arr) ? arr.filter((x) => x && typeof x.path === 'string' && x.path)
@@ -2056,6 +2158,8 @@ function writePlayerState(s) {
       id: l.id,
       name: String(l.name || '列表').trim().slice(0, 24) || '列表',
       ...(l.builtin === 'fav' || l.builtin === 'default' ? { builtin: l.builtin } : {}),
+      ...(l.kind === 'nas' ? { kind: 'nas' } : {}),
+      ...(typeof l.nasKey === 'string' && l.nasKey ? { nasKey: l.nasKey.slice(0, 160) } : {}),
       items: cleanListItems(l.items),
     })) : [];
   const clean = {

@@ -62,9 +62,14 @@
   const FAV_LIST_ID = 'fav';
   const DEFAULT_LIST_ID = 'default';
   const LIST_NAME_MAX = 24;
-  function makeList(id, name, items, builtin) {
+  function makeList(id, name, items, builtin, extra) {
     const l = { id, name, items: Array.isArray(items) ? items : [], cur: -1 };
     if (builtin) l.builtin = builtin;
+    // NAS 导入的列表带 kind/nasKey：UI 上单独标识，重连同一共享时复用并替换曲目
+    if (extra && typeof extra === 'object') {
+      if (extra.kind) l.kind = extra.kind;
+      if (extra.nasKey) l.nasKey = extra.nasKey;
+    }
     return l;
   }
   function listById(id) { return state.lists.find((l) => l.id === id) || null; }
@@ -93,6 +98,34 @@
   });
   const newListId = () => 'l' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   const favPathSet = () => new Set(((favList() || {}).items || []).map((x) => x.path));
+
+  /** NAS 连接命中后，准备一条与本地「默认」完全分开的列表。
+      同一 host/share 重连时复用原列表（保留用户改过的名字），只替换失效的挂载路径。 */
+  function ensureNasList(meta) {
+    const host = String(meta?.host || '').trim();
+    const share = String(meta?.share || '').trim();
+    const nasKey = `nas:${host}/${share}`;
+    const wanted = String(meta?.listName || '').trim().slice(0, LIST_NAME_MAX);
+    let L = state.lists.find((x) => x.nasKey === nasKey);
+    if (!L) {
+      L = makeList(newListId(), wanted || `NAS ${share || host || '音乐库'}`, [], '', { kind: 'nas', nasKey });
+      state.lists.push(L);
+    } else {
+      // 旧挂载点已卸载，路径必然失效：整份替换，避免和本地列表混在一起
+      L.items = []; L.cur = -1; L.offline = false;
+      if (wanted) L.name = wanted;
+      if (state.playListId === L.id) {
+        state.playListId = '';
+        A.stop();
+        try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_e) { /* ignore */ }
+        state.playing = false;
+      }
+    }
+    state.activeId = L.id;
+    state.selected = -1;
+    return L;
+  }
+
   function playingItem() {
     const L = playList();
     if (!L || L.cur < 0) return null;
@@ -226,6 +259,8 @@
       const files = await window.tt.listAudio(dirs[0]);
       if (files.length) A.addFiles(files); else setStatus('该文件夹内没有可播放的音频');
     },
+    // 飞牛 NAS：独立对话框输入账号密码（不写死），只读挂载并扫描音乐
+    openNas() { window.tt.dialogOpen('nas'); },
     addFiles(paths) {
       const ok = paths.filter((p) => AUDIO_RE.test(p));
       if (!ok.length) { setStatus('未找到可播放的音频文件'); return; }
@@ -1975,6 +2010,7 @@
     file: [
       { label: '打开音频文件...', key: 'Ctrl+O', act: () => A.open() },
       { label: '打开文件夹...', act: () => A.openFolder() },
+      { label: '从 NAS 添加音乐（只读）...', act: () => A.openNas() },
       { sep: true },
       { label: '清空播放列表', act: () => A.clearList() },
       { sep: true },
@@ -2566,6 +2602,7 @@
         playlist: state.playlist.map((x) => ({ path: x.path, title: x.title, artist: x.artist, duration: x.duration })),
         lists: state.lists.map((l) => ({
           id: l.id, name: l.name, ...(l.builtin ? { builtin: l.builtin } : {}),
+          ...(l.kind ? { kind: l.kind } : {}), ...(l.nasKey ? { nasKey: l.nasKey } : {}),
           items: l.items.map((x) => ({ path: x.path, title: x.title, artist: x.artist, duration: x.duration })),
         })),
         activeList: state.activeId,
@@ -2591,6 +2628,8 @@
     saveTimer = setTimeout(() => write(false), wait);
   }
 
+  // 上次那首的恢复点：启动阶段不碰文件/网络，等 syncStoredLists 完成后再装载
+  let pendingResume = null;
   async function restorePlayer() {
     let s = null;
     try { s = await window.tt.playerLoad(); } catch (_e) { s = null; }
@@ -2602,7 +2641,7 @@
     if (!s) return;
     // 多列表存档：lists 优先；老存档只有一份 playlist，整份装进「默认」
     if (Array.isArray(s.lists) && s.lists.length) {
-      state.lists = s.lists.map((l) => makeList(l.id, l.name, l.items, l.builtin));
+      state.lists = s.lists.map((l) => makeList(l.id, l.name, l.items, l.builtin, { kind: l.kind, nasKey: l.nasKey }));
       ensureBaseLists();
       state.activeId = (s.activeList && listById(s.activeList)) ? s.activeList : DEFAULT_LIST_ID;
       state.playListId = state.activeId;
@@ -2623,20 +2662,72 @@
     state.current = s.current >= 0 && s.current < state.playlist.length ? s.current : -1;
     state.selected = state.current;
     const it = state.playlist[state.current];
-    // 只装载不播放：把上次那首挂到 audio 上、跳到上次的位置，等用户按播放（不能一开就自动响）
-    if (it && !it.missing) {
-      const resumeAt = s.position || 0;
-      audio.src = toUrl(it.path);
-      audio.addEventListener('loadedmetadata', () => {
-        // 太靠前没意义，太靠后会一开就结束；两头顶掉
-        if (resumeAt > 0.5 && isFinite(audio.duration) && resumeAt < audio.duration - 3) audio.currentTime = resumeAt;
-        refreshProgress(); refreshAll();
-      }, { once: true });
-      audio.load();
-      loadLrc(it.path);
+    // 只记录不装载：audio.load() / loadLrc() 会去读失效的 NAS 挂载路径甚至发起联网搜词，
+    // 上千首曲目的存档在启动时干这件事就是"卡很久"的直接原因。
+    if (it) pendingResume = { path: it.path, resumeAt: s.position || 0 };
+  }
+
+  /** 把上次那首挂到 audio 上、跳到上次的位置，等用户按播放（不能一开就自动响） */
+  function resumeLastTrack(gone) {
+    if (!pendingResume) return;
+    const { path: p, resumeAt } = pendingResume;
+    pendingResume = null;
+    if (gone && gone.has(p)) return;
+    if (p.includes('/ttplayer-nas/')) {
+      const L = listById(state.playListId);
+      if (L && L.offline) return;   // NAS 还没重连，等 ensureNasList 换好路径再挂
     }
-    const gone = state.playlist.filter((x) => x.missing).length;
-    if (gone) setStatus(`${gone} 首文件已不存在，已标为失效`);
+    audio.src = toUrl(p);
+    audio.addEventListener('loadedmetadata', () => {
+      // 太靠前没意义，太靠后会一开就结束；两头顶掉
+      if (resumeAt > 0.5 && isFinite(audio.duration) && resumeAt < audio.duration - 3) audio.currentTime = resumeAt;
+      refreshProgress(); refreshAll();
+    }, { once: true });
+    audio.load();
+    loadLrc(p);
+  }
+
+  /** 启动完成后的列表同步：先用本地记录秒开界面，再在后台校正失效状态。
+      NAS 列表整列判离线（挂载点卸载后上千条路径全部失效，逐条标灰既慢又没意义），
+      本地列表才分批异步校验。重连 NAS 时 ensureNasList 按 nasKey 复用并整份换路径。 */
+  let syncDone = false;
+  async function syncStoredLists() {
+    if (syncDone) return;
+    syncDone = true;
+    const nasLists = state.lists.filter((l) => l.kind === 'nas' || l.nasKey);
+    const localPaths = [];
+    const seen = new Set();
+    for (const l of state.lists) {
+      if (l.kind === 'nas' || l.nasKey) continue;
+      for (const x of l.items) if (x.path && !seen.has(x.path)) { seen.add(x.path); localPaths.push(x.path); }
+    }
+    // 每条 NAS 列表只探测一次挂载点根目录，不做上千次文件访问
+    for (const L of nasLists) {
+      const first = (L.items[0] || {}).path || '';
+      const marker = '/ttplayer-nas/';
+      const at = first.indexOf(marker);
+      const root = at >= 0 ? first.slice(0, first.indexOf('/', at + marker.length)) : '';
+      let gone = [];
+      if (root) { try { gone = await window.tt.playerVerify([root]); } catch (_e) { /* ignore */ } }
+      L.offline = !root || gone.length > 0;
+    }
+    let missing = [];
+    if (localPaths.length) {
+      try { missing = await window.tt.playerVerify(localPaths); } catch (_e) { missing = []; }
+    }
+    const gone = new Set(missing);
+    if (gone.size) {
+      for (const l of state.lists) {
+        if (l.kind === 'nas' || l.nasKey) continue;
+        for (const x of l.items) if (gone.has(x.path)) x.missing = true;
+      }
+    }
+    resumeLastTrack(gone);
+    const offline = nasLists.filter((l) => l.offline).length;
+    const dead = state.lists.reduce((n, l) => n + (l.kind === 'nas' || l.nasKey ? 0 : l.items.filter((x) => x.missing).length), 0);
+    if (offline) setStatus(`${offline} 个 NAS 列表待同步：重新连接 NAS 后自动刷新曲目`);
+    else if (dead) setStatus(`${dead} 首本地文件已不存在，已标为失效`);
+    renderList(); broadcast(true);
   }
 
   /* ==================== 状态广播（主窗 → 面板窗） ==================== */
@@ -2646,7 +2737,7 @@
     const favs = favPathSet();
     return {
       playlist: state.playlist.map((x) => ({ title: x.title, artist: x.artist, duration: x.duration, missing: !!x.missing, fav: favs.has(x.path) })),
-      lists: state.lists.map((l) => ({ id: l.id, name: l.name, count: l.items.length, builtin: l.builtin || '' })),
+      lists: state.lists.map((l) => ({ id: l.id, name: l.name, count: l.items.length, builtin: l.builtin || '', kind: l.kind || '', offline: !!l.offline })),
       activeList: state.activeId,
       playingList: state.playListId,
       // 只有「当前看的列表」就是正在播放的那条时，高亮当前曲才有意义
@@ -2704,6 +2795,19 @@
       case 'next': A.next(); break;
       case 'open': A.open(); break;
       case 'openFolder': A.openFolder(); break;
+      case 'openNas': A.openNas(); break;
+      // 飞牛 NAS 对话框连上后回传的歌曲列表（只读挂载点下的路径）
+      case 'nasTracks': {
+        const files = (cmd.list || []).map((x) => (typeof x === 'string' ? x : x.path)).filter(Boolean);
+        if (files.length) {
+          const m = cmd.meta || {};
+          const L = ensureNasList(m);   // 独立列表：不往「默认」里灌 NAS 歌曲
+          L.offline = false;
+          A.addFiles(files);
+          setStatus(`已建立 NAS 列表「${L.name}」：${m.host || '网络存储'}/${m.share || ''} · ${files.length} 首 · 只读`);
+        } else setStatus('NAS 音乐库里没有找到可播放的音频');
+        break;
+      }
       case 'playAt': A.playAt(cmd.i); break;
       case 'select': state.selected = cmd.i; renderList(); break;
       case 'seek': A.seek(cmd.ratio); break;
@@ -2887,6 +2991,8 @@
     setTimeout(() => { if (state.wave !== 'off') syncWaveCanvas(); }, 260);
     broadcast(true);
     drawVisual();
+    // 界面已经全部就绪，再做后台列表同步（失效校验 / NAS 离线判定 / 恢复上次曲目）
+    setTimeout(() => { syncStoredLists(); }, 1200);
   }
   boot();
 })();

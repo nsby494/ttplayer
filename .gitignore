@@ -14,3 +14,12 @@ dist/*.app
 .workbuddy/memory/
 .workbuddy/backup-*/
 .workbuddy/tests/_*
+
+# 飞牛接口探测脚本（含临时凭证，不入库）
+.workbuddy/tests/fnos-*.js
+
+# 本地归档、大文件与内网环境探测脚本（不入库）
+dist/*.tar.gz
+dist/NAS*.png
+*.miora
+.workbuddy/tests/nas-*.js

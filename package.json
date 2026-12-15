@@ -1,9 +1,13 @@
 {
   "name": "ttplayer-mac",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "千千静听风格 macOS 音乐播放器",
   "main": "main.js",
-  "author": "WorkBuddy",
+  "author": "nsby494",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nsby494/ttplayer"
+  },
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -22,7 +26,10 @@
       "target": [
         "dmg",
         "zip"
-      ]
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "千千静听需要访问本地网络，才能以只读方式连接 NAS 音乐共享并扫描歌曲。"
+      }
     },
     "files": [
       "index.html",
@@ -34,6 +41,7 @@
       "dialog.js",
       "skin-engine.js",
       "sound-presets.js",
+      "nas-module.js",
       "assets",
       "skins"
     ]

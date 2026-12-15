@@ -278,6 +278,10 @@ button { font-family: inherit; cursor: pointer; }
 .pl-tree-ico { flex: none; width: 11px; text-align: center; font-size: 10px; opacity: .85; }
 .pl-tree-item.fav .pl-tree-ico { color: #c9455a; opacity: 1; }
 .pl-tree-item.fav.active .pl-tree-ico { color: #ffd0d8; }
+.pl-tree-item.nas .pl-tree-ico { color: #2f7d8f; opacity: 1; }
+.pl-tree-item.nas.active .pl-tree-ico { color: #bfeaf2; }
+.pl-tree-item.offline .pl-tree-cnt { color: #a4784a; font-size: 9px; letter-spacing: .2px; }
+.pl-tree-item.offline.active .pl-tree-cnt { color: #f0d2ac; }
 .pl-tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-tree-cnt { flex: none; font-size: 9px; opacity: .62; }
 .pl-tree-add {
@@ -742,6 +746,9 @@ html[data-role="dialog"] .modal {
 html[data-role="dialog"] .modal.hidden { display: none !important; }
 html[data-role="dialog"][data-kind="skin"] #about-dialog,
 html[data-role="dialog"][data-kind="about"] #skin-dialog { display: none !important; }
+/* 对话框窗口里只显示与 data-kind 对应的那一个盒子 */
+html[data-role="dialog"]:not([data-kind="nas"]) #nas-dialog { display: none !important; }
+html[data-role="dialog"] .modal-box .nas-body { flex: 1; min-height: 0; }
 html[data-role="dialog"] .modal-box {
   width: 100%; height: 100%; max-width: none;
   display: flex; flex-direction: column;
@@ -794,7 +801,7 @@ html[data-role="main"] .modal { display: none !important; }
 .sd-info { font-size: 11px; color: #4a6580; min-height: 32px; line-height: 1.5; }
 
 /* 关于对话框 */
-.about-box { width: 380px; }
+.about-box { width: 420px; }
 .about-body { padding: 14px 20px 12px; text-align: center; color: #2b4a6b; }
 .about-logo {
   width: 58px; height: 58px; margin: 0 auto 8px;
@@ -802,8 +809,28 @@ html[data-role="main"] .modal { display: none !important; }
 .about-logo img { width: 100%; height: 100%; display: block; }
 .about-body h2 { margin: 4px 0; font-size: 16px; }
 .about-body p { margin: 3px 0; font-size: 11px; }
+.about-body .about-version { font-weight: 600; color: #355b80; }
+.about-body .about-link { margin-top: 8px; }
+.about-body .about-link a { color: #2c6ba4; text-decoration: none; border-bottom: 1px dotted #7ba4c9; }
+.about-body .about-link a:hover { color: #174f83; border-bottom-style: solid; }
 .about-body .about-dim { color: #7c93ab; margin-top: 10px; font-size: 10px; }
 .about-box .modal-footer { justify-content: center; }
+
+/* 飞牛 NAS 只读登录对话框 */
+.nas-box { width: 440px; }
+.nas-body { padding: 16px 22px 8px; color: #2b4a6b; font-size: 12px; }
+.nas-hint { margin: 0 0 14px; line-height: 1.7; color: #587499; background: #e4eef8;
+  border-left: 3px solid #5a8cbd; padding: 8px 10px; border-radius: 0 4px 4px 0; font-size: 11px; }
+.nas-row { display: flex; align-items: center; gap: 10px; margin: 0 0 11px; }
+.nas-row > span { width: 66px; flex: none; color: #40597a; text-align: right; }
+.nas-row input { flex: 1; height: 28px; border: 1px solid #a8bdd4; border-radius: 3px;
+  padding: 0 9px; font-size: 12px; color: #20405f; background: #fff; outline: none; }
+.nas-row input:focus { border-color: #4a80b5; box-shadow: 0 0 0 2px rgba(74,128,181,.16); }
+.nas-check { display: flex; align-items: center; gap: 6px; color: #587499; font-size: 11px; margin: 4px 0 0 76px; }
+.nas-check input { accent-color: #4a80b5; }
+.nas-msg { margin: 12px 0 0 76px; min-height: 16px; font-size: 11px; color: #b0413e; }
+.nas-msg.ok { color: #2f7d46; }
+.nas-box .modal-footer { justify-content: flex-end; gap: 8px; padding: 10px 18px 14px; }
 
 /* ============ 列表窗内弹窗（新建 / 重命名 / 确认）与轻提示 ============ */
 .list-modal {
@@ -845,6 +872,8 @@ html[data-role="main"] .modal { display: none !important; }
 /* ============ 面板窗内的轻量菜单（列表/排序/模式/编辑） ============ */
 .panel-menu {
   position: fixed; z-index: 2000; min-width: 134px;
+  /* 长歌名/长列表名不能把菜单撑宽：给死一个上限，行内文字用省略号收敛 */
+  max-width: min(240px, calc(100vw - 6px)); box-sizing: border-box;
   max-height: calc(100vh - 4px); overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin;
   background: #f4f8fc; border: 1px solid #7c98b6; border-radius: 2px;
@@ -858,15 +887,17 @@ html[data-role="main"] .modal { display: none !important; }
 .panel-menu.compact .pm-item { padding: 2px 9px; }
 .panel-menu.compact .pm-head { padding: 2px 9px 2px; font-size: 9.5px; margin-bottom: 1px; }
 .panel-menu.compact .pm-sep { margin: 2px 4px; }
-.panel-menu .pm-item { display: flex; align-items: center; gap: 10px; padding: 4px 10px; white-space: nowrap; }
+.panel-menu .pm-item { display: flex; align-items: center; gap: 10px; padding: 4px 10px; white-space: nowrap; max-width: 100%; box-sizing: border-box; }
+.panel-menu .pm-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .panel-menu .pm-item:hover { background: #3c6d9e; color: #fff; }
-.panel-menu .pm-item.checked::before { content: 'v'; font-size: 9px; opacity: .8; margin-right: -4px; }
-.panel-menu .pm-item em { margin-left: auto; font-style: normal; opacity: .55; font-size: 10px; }
+.panel-menu .pm-item.checked::before { content: 'v'; font-size: 9px; opacity: .8; margin-right: -4px; flex: none; }
+.panel-menu .pm-item em { margin-left: auto; flex: none; font-style: normal; opacity: .55; font-size: 10px; }
 .panel-menu .pm-sep { height: 0; border-top: 1px solid #c3d4e6; margin: 3px 4px; }
-/* 菜单里的分组小标题（不可点，只做说明） */
+/* 菜单里的分组小标题（不可点，只做说明）；歌曲名这一行单行收敛，完整名看 title 提示 */
 .panel-menu .pm-head {
   padding: 4px 10px 3px; font-size: 10px; color: #6b839b;
   border-bottom: 1px solid #dbe6f1; margin-bottom: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 /* ============ 均衡器滑块改为竖向（面板窗内实际可拖） ============ */

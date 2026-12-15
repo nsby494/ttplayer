@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 
 APP_NAME="千千静听"
 BUNDLE_ID="com.workbuddy.ttplayer"
+APP_VERSION="$(node -p "require('./package.json').version")"
 ELECTRON_APP="node_modules/electron/dist/Electron.app"
 OUT_DIR="dist"
 APP_BUNDLE="$OUT_DIR/${APP_NAME}.app"
@@ -53,7 +54,7 @@ echo "[3/6] 注入应用代码"
 APP_RES="$APP_BUNDLE/Contents/Resources"
 rm -rf "$APP_RES/default_app.asar"
 mkdir -p "$APP_RES/app"
-cp index.html styles.css renderer.js panel.js dialog.js main.js preload.js skin-engine.js sound-presets.js "$APP_RES/app/"
+cp index.html styles.css renderer.js panel.js dialog.js main.js preload.js skin-engine.js sound-presets.js nas-module.js "$APP_RES/app/"
 cp package.json "$APP_RES/app/"
 # GBK 皮肤名解码依赖
 if [ -d node_modules/iconv-lite ]; then
@@ -88,9 +89,15 @@ mv "$APP_BUNDLE/Contents/MacOS/Electron" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile ttplayer.icns" "$PLIST"
+# 版本号与 package.json 保持一致（Finder 与 macOS 原生关于面板都读这里）
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_VERSION" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSHighResolutionCapable bool true" "$PLIST" 2>/dev/null || \
 /usr/libexec/PlistBuddy -c "Set :NSHighResolutionCapable true" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 10.13.0" "$PLIST" 2>/dev/null || true
+# 本地网络权限说明：让首次弹窗显示「千千静听」和用途，而不是裸的 Electron
+/usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 千千静听需要访问本地网络，才能以只读方式连接 NAS 音乐共享并扫描歌曲。" "$PLIST" 2>/dev/null || \
+/usr/libexec/PlistBuddy -c "Set :NSLocalNetworkUsageDescription 千千静听需要访问本地网络，才能以只读方式连接 NAS 音乐共享并扫描歌曲。" "$PLIST"
 
 echo "[5/6] ad-hoc 代码签名"
 codesign --force --deep --sign - "$APP_BUNDLE"

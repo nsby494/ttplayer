@@ -43,8 +43,55 @@
   const box = KIND === 'skin' ? $('skin-dialog')
     : KIND === 'sound' ? $('sound-dialog')
       : KIND === 'lyric' ? $('lyric-dialog')
-        : $('about-dialog');
+        : KIND === 'nas' ? $('nas-dialog')
+          : $('about-dialog');
   if (box) box.classList.remove('hidden');
+
+  /* ---------- 飞牛 NAS 只读连接 ---------- */
+  if (KIND === 'nas') {
+    const setMsg = (text, ok) => {
+      const m = $('nas-msg'); if (!m) return;
+      m.textContent = text || ''; m.classList.toggle('ok', !!ok);
+    };
+    $('nas-close').addEventListener('click', close);
+    $('nas-cancel').addEventListener('click', close);
+    // 预填记住的账号
+    window.tt.nasSavedUser().then((u) => { if (u && $('nas-user')) $('nas-user').value = u.split('@')[0]; }).catch(() => {});
+    const doConnect = async () => {
+      const opts = {
+        host: $('nas-host').value.trim(),
+        share: $('nas-share').value.trim(),
+        user: $('nas-user').value.trim(),
+        password: $('nas-pass').value,
+        remember: !!$('nas-remember').checked,
+      };
+      if (!opts.host || !opts.share || !opts.user || !opts.password) {
+        setMsg('请填写 NAS 地址、共享目录、账号和密码（不提供默认地址）', false);
+        return;
+      }
+      setMsg('正在连接并只读扫描音乐，请稍候…', false);
+      $('nas-connect').disabled = true;
+      try {
+        const r = await window.tt.nasConnect(opts);
+        if (!r || !r.ok) { setMsg(r?.error || '连接失败', false); return; }
+        // 把列表交给主窗
+        const listName = $('nas-list')?.value.trim() || '';
+        window.tt.nasResult({ type: 'connected', list: r.list, meta: { host: r.host, share: r.share, user: r.user, reused: !!r.reused, listName } });
+        setMsg(`已读取 ${r.list.length} 首音频（只读），正在建立独立 NAS 列表…`, true);
+        setTimeout(close, 700);
+      } catch (e) { setMsg('连接异常：' + (e?.message || e), false); }
+      finally { $('nas-connect').disabled = false; }
+    };
+    $('nas-connect').addEventListener('click', doConnect);
+    ['nas-host', 'nas-share', 'nas-list', 'nas-user', 'nas-pass'].forEach((id) => {
+      $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConnect(); });
+    });
+    $('nas-disconnect').addEventListener('click', async () => {
+      await window.tt.nasDisconnect().catch(() => {});
+      setMsg('已断开 NAS 连接', true);
+    });
+    return;
+  }
 
   /* ---------- 环境混响音效 ---------- */
   // 这个窗只改配置（存主进程），真正的卷积在拥有 <audio> 的主窗里做
@@ -60,6 +107,20 @@
   if (KIND !== 'skin') {
     $('about-ok').addEventListener('click', close);
     $('about-close').addEventListener('click', close);
+    if (KIND === 'about') {
+      // 版本号/作者/项目地址只从主进程读一次，避免 HTML 里另写一份
+      window.tt.appInfo().then((info) => {
+        if (!info) return;
+        if ($('about-version')) $('about-version').textContent = info.version || '';
+        const link = $('about-repo');
+        if (link && info.repo) { link.href = info.repo; link.textContent = info.repo.replace(/^https?:\/\//, ''); }
+      }).catch(() => {});
+      const link = $('about-repo');
+      if (link) link.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.tt.openExternal && window.tt.openExternal(link.href);
+      });
+    }
     return;
   }
 

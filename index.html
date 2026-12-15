@@ -262,11 +262,36 @@
       <div class="about-body">
         <div class="about-logo"><img src="assets/logo.png" alt="千千静听"></div>
         <h2>千千静听 TTPlayer</h2>
-        <p>版本 5.7 风格复刻 · macOS</p>
+        <p class="about-version">版本 <span id="about-version">1.0.1</span></p>
+        <p>作者：nsby494</p>
         <p>支持 .skn 原生皮肤 · 歌词秀 · 10 段均衡器</p>
+        <p class="about-link"><a id="about-repo" href="https://github.com/nsby494/ttplayer">github.com/nsby494/ttplayer</a></p>
         <p class="about-dim">一个集播放、音效、歌词多种功能于一身的音频播放器</p>
       </div>
       <div class="modal-footer"><button id="about-ok" class="primary">确定</button></div>
+    </div>
+  </div>
+
+  <!-- ============ 飞牛 NAS 只读登录对话框 ============ -->
+  <div id="nas-dialog" class="modal hidden">
+    <div class="modal-box nas-box">
+      <div class="modal-title drag-handle"><span>连接 NAS 音乐库（只读）</span><button class="sysbtn close" id="nas-close" title="关闭">×</button></div>
+      <div class="nas-body">
+        <p class="nas-hint">以只读方式挂载 NAS 的音乐共享，仅扫描与播放音频，不会对 NAS 做任何写入。歌曲会进入独立的 NAS 列表，不混入本地「默认」。</p>
+        <label class="nas-row"><span>NAS 地址</span><input id="nas-host" type="text" autocomplete="off" placeholder="例如 10.0.0.200 或 nas.local"></label>
+        <label class="nas-row"><span>共享目录</span><input id="nas-share" type="text" autocomplete="off" placeholder="例如 音乐、Music（只填共享名）"></label>
+        <label class="nas-row"><span>列表名称</span><input id="nas-list" type="text" autocomplete="off" placeholder="可留空，默认用共享目录名"></label>
+        <label class="nas-row"><span>账号</span><input id="nas-user" type="text" autocomplete="off" placeholder="NAS 用户名"></label>
+        <label class="nas-row"><span>密码</span><input id="nas-pass" type="password" autocomplete="off" placeholder="NAS 密码"></label>
+        <label class="nas-check"><input id="nas-remember" type="checkbox"> 记住账号（密码存入系统钥匙串，不写入程序）</label>
+        <div class="nas-msg" id="nas-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="spacer"></span>
+        <button id="nas-disconnect">断开连接</button>
+        <button id="nas-cancel">取消</button>
+        <button id="nas-connect" class="primary">连接并读取</button>
+      </div>
     </div>
   </div>
 
@@ -354,10 +379,19 @@
     </div>
   </div>
 
-  <script src="sound-presets.js"></script>
-  <script src="skin-engine.js"></script>
-  <script src="renderer.js"></script>
-  <script src="dialog.js"></script>
-  <script src="panel.js"></script>
+  <script>
+    /* 按窗口角色只加载需要的脚本。对话框窗口用不到 renderer.js(144K) 和 panel.js(87K)，
+       这两个脚本在 dialog 角色下本来就第一行就 return，白解析一遍正是打开慢的原因之一。
+       解析期同步 document.write 写出，保证与原来的标签顺序完全一致。 */
+    (function () {
+      var role = window.__WIN_ROLE__ || 'main';
+      var files = role === 'dialog'
+        ? ['sound-presets.js', 'skin-engine.js', 'dialog.js']
+        : ['sound-presets.js', 'skin-engine.js', 'renderer.js', 'dialog.js', 'panel.js'];
+      for (var i = 0; i < files.length; i++) {
+        document.write('<script src="' + files[i] + '"><\/script>');
+      }
+    })();
+  </script>
 </body>
 </html>

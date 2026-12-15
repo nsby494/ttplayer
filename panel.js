@@ -80,6 +80,11 @@
     document.removeEventListener('mousedown', onDocDown, true);
   }
   function onDocDown(e) { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }
+  // 菜单是 fixed 的自动宽度容器，一行超长歌名会把整个菜单撑宽：按码点截断只显示前面一段，完整名放进 title
+  function clipLabel(s, max) {
+    const a = Array.from(String(s || ''));
+    return a.length > max ? a.slice(0, max).join('') + '…' : a.join('');
+  }
   function showMenu(items, x, y) {
     closeMenu();
     const box = document.createElement('div');
@@ -88,7 +93,12 @@
     if (window.innerHeight < 260) box.classList.add('compact');
     for (const it of items) {
       if (it.sep) { const s = document.createElement('div'); s.className = 'pm-sep'; box.appendChild(s); continue; }
-      if (it.head) { const h = document.createElement('div'); h.className = 'pm-head'; h.textContent = it.label; box.appendChild(h); continue; }
+      if (it.head) {
+        const h = document.createElement('div'); h.className = 'pm-head';
+        h.textContent = clipLabel(it.label, 20);
+        h.title = String(it.label || '');
+        box.appendChild(h); continue;
+      }
       const row = document.createElement('div');
       row.className = 'pm-item' + (it.checked ? ' checked' : '');
       row.innerHTML = `<span>${esc(it.label)}</span>${it.key ? `<em>${esc(it.key)}</em>` : ''}`;
@@ -252,7 +262,7 @@
     const cur = activeListInfo();
     const rows = [{ head: true, label: '播放列表' }];
     lists.slice(0, 14).forEach((l) => rows.push({
-      label: `${l.builtin === 'fav' ? '♥ ' : ''}${l.name} (${l.count})`,
+      label: `${l.kind === 'nas' ? '◉ ' : (l.builtin === 'fav' ? '♥ ' : '')}${l.name} (${l.count})${l.offline ? ' · 待同步' : ''}`,
       checked: l.id === st.activeList,
       act: () => send({ type: 'listSwitch', id: l.id }),
     }));
@@ -391,9 +401,11 @@
     if (sig === treeSig) return;
     treeSig = sig;
     const rows = lists.map((l) => {
-      const ico = l.builtin === 'fav' ? '♥' : (l.builtin === 'default' ? '♪' : '≡');
-      return `<div class="pl-tree-item ${l.id === st.activeList ? 'active' : ''} ${l.builtin === 'fav' ? 'fav' : ''}" data-list="${esc(l.id)}" title="${esc(l.name)}（${l.count} 首）&#10;单击切换 · 双击重命名 · 右键更多">
-        <span class="pl-tree-ico">${ico}</span><span class="pl-tree-name">${esc(l.name)}</span><span class="pl-tree-cnt">${l.count}</span>
+      const ico = l.kind === 'nas' ? '◉' : (l.builtin === 'fav' ? '♥' : (l.builtin === 'default' ? '♪' : '≡'));
+      const cls = [l.id === st.activeList ? 'active' : '', l.builtin === 'fav' ? 'fav' : '', l.kind === 'nas' ? 'nas' : '', l.offline ? 'offline' : ''].filter(Boolean).join(' ');
+      const tip = l.offline ? '&#10;NAS 未连接，重新连接后自动同步曲目' : '';
+      return `<div class="pl-tree-item ${cls}" data-list="${esc(l.id)}" title="${esc(l.name)}（${l.count} 首）${tip}&#10;单击切换 · 双击重命名 · 右键更多">
+        <span class="pl-tree-ico">${ico}</span><span class="pl-tree-name">${esc(l.name)}</span><span class="pl-tree-cnt">${l.offline ? '待同步' : l.count}</span>
       </div>`;
     }).join('');
     tree.innerHTML = rows + '<div class="pl-tree-add" title="新建列表">＋ 新建列表</div>';
@@ -405,10 +417,11 @@
     const lb = $('skn-listbar');
     if (!lb) return;
     const cur = activeListInfo();
-    const sig = `${cur.id}|${cur.name}|${cur.count}|${cur.builtin || ''}`;
+    const sig = `${cur.id}|${cur.name}|${cur.count}|${cur.builtin || ''}|${cur.kind || ''}`;
     if (sig === listBarSig) return;
     listBarSig = sig;
-    lb.innerHTML = `<span class="slb-ico">${cur.builtin === 'fav' ? '♥' : '≡'}</span><span class="slb-name">${esc(cur.name)}</span><span class="slb-cnt">${cur.count} 首</span><span class="slb-arrow">▾</span>`;
+    const ico = cur.kind === 'nas' ? '◉' : (cur.builtin === 'fav' ? '♥' : '≡');
+    lb.innerHTML = `<span class="slb-ico">${ico}</span><span class="slb-name">${esc(cur.name)}</span><span class="slb-cnt">${cur.count} 首</span><span class="slb-arrow">▾</span>`;
     lb.title = `当前列表：${cur.name}（${cur.count} 首）· 点击切换 / 管理列表`;
   }
 
@@ -557,6 +570,7 @@
         if (a === 'add') showMenu([
           { label: '添加文件…', act: () => send({ type: 'open' }) },
           { label: '添加文件夹…', act: () => send({ type: 'openFolder' }) },
+          { label: '从 NAS 添加（只读）…', act: () => send({ type: 'openNas' }) },
         ], r.left, r.bottom);
         else if (a === 'del') send({ type: 'delete', i: st.selected });
         else if (a === 'sort') showMenu([
@@ -1268,6 +1282,7 @@
           ['添加', (x, y) => showMenu([
             { label: '添加文件…', act: () => send({ type: 'open' }) },
             { label: '添加文件夹…', act: () => send({ type: 'openFolder' }) },
+            { label: '从 NAS 添加（只读）…', act: () => send({ type: 'openNas' }) },
           ], x, y)],
           ['删除选中', () => send({ type: 'delete', i: st.selected })],
           ['列表管理', (x, y) => openListMenu(x, y)],

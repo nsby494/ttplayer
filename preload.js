@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('tt', {
   dialogContext: () => ipcRenderer.invoke('dialog:context'),
   dialogPick: (id) => ipcRenderer.send('dialog:pick', { id }),
 
+  // 「关于」：版本/作者/项目地址（单一来源在主进程）
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
+
   readText: (filePath) => ipcRenderer.invoke('fs:readText', filePath),
   lrcFind: (audioPath) => ipcRenderer.invoke('lrc:find', audioPath),
   // 在线歌词：搜索候选 / 取某一候选正文 / 打开候选窗 / 候选窗选好后回传
@@ -66,10 +70,21 @@ contextBridge.exposeInMainWorld('tt', {
   listAudio: (folder) => ipcRenderer.invoke('fs:listAudio', folder),
   getPathForFile: (file) => webUtils.getPathForFile(file),
 
+  // 飞牛 NAS 只读接入（挂载只读 / 扫描音频 / 断开 / 记住账号）
+  nasConnect: (opts) => ipcRenderer.invoke('nas:connect', opts),
+  nasStatus: () => ipcRenderer.invoke('nas:status'),
+  nasDisconnect: () => ipcRenderer.invoke('nas:disconnect'),
+  nasSavedUser: () => ipcRenderer.invoke('nas:savedUser'),
+  // 对话框连接成功后把歌曲列表交给主窗；主窗也可监听连接状态
+  nasResult: (payload) => ipcRenderer.send('nas:result', payload),
+  onNasResult: (cb) => ipcRenderer.on('nas:result', (_e, payload) => cb(payload)),
+
   // 播放状态（列表 / 当前曲 / 进度 / 音量 / 模式）持久化
   playerLoad: () => ipcRenderer.invoke('player:load'),
   playerSave: (s) => ipcRenderer.invoke('player:save', s),
   playerSaveNow: (s) => ipcRenderer.send('player:saveNow', s),
+  // 启动完成后异步校验曲目是否还在（分批、不阻塞）
+  playerVerify: (paths) => ipcRenderer.invoke('player:verify', paths),
   playlistExport: (payload) => ipcRenderer.invoke('playlist:export', payload),
 
   // 环境混响：配置存主进程，IR 字节按需取
