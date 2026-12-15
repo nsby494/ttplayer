@@ -1622,6 +1622,12 @@
     });
   });
 
+  // 窗口隐藏/最小化时给根节点挂标记，CSS 里把常驻动画（唱盘旋转等）暂停，
+  // 不让看不见的窗口继续合成耗 GPU；重新可见时恢复
+  const syncHiddenAnim = () => document.documentElement.classList.toggle('win-hidden', document.hidden);
+  document.addEventListener('visibilitychange', syncHiddenAnim);
+  syncHiddenAnim();
+
   bindResize();
   if (ROLE === 'playlist') bindPlaylist();
   else if (ROLE === 'eq') bindEq();

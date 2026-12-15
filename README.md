@@ -14,11 +14,12 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.3（最新）** | 自绘文件选择窗，添加曲目/文件夹不再卡顿 | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
-| v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一 | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
-| v1.0.0（旧版，保留下载） | 首个正式版本 | [TTPlayer-v1.0.0.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.0/TTPlayer-v1.0.0.dmg) |
+| **v1.0.4（最新）** | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
+| v1.0.3（旧版，保留下载） | 自绘文件选择窗，添加曲目/文件夹不再卡顿（Intel x86_64） | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
+| v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一（Intel x86_64） | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
+| v1.0.0（旧版，保留下载） | 首个正式版本（Intel x86_64） | [TTPlayer-v1.0.0.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.0/TTPlayer-v1.0.0.dmg) |
 
-全部版本见 [Releases 页面](https://github.com/nsby494/ttplayer/releases)。
+全部版本见 [Releases 页面](https://github.com/nsby494/ttplayer/releases)。v1.0.3 及更早版本仅有 Intel（x86_64）包，在 Apple Silicon 上需经 Rosetta 2 运行；**v1.0.4 起请按芯片选择对应安装包**：M 系列芯片选 `arm64`（原生运行，不依赖 Rosetta），Intel 芯片选 `Intel_x86_64`。
 
 ## 功能
 
@@ -69,6 +70,12 @@ npm run dist      # 生成 .dmg / .zip
 - `build/`：应用图标资源
 
 ## 更新记录
+
+### v1.0.4
+- 频谱可视化不再常驻 60fps 空转：仅在「皮肤模式 + 实际播放 + 窗口可见」时以 30fps 绘制，暂停、隐藏/最小化立即停止；每帧只重绘频谱小区域
+- 波形动画：暂停时降到 4fps「呼吸」，窗口隐藏时完全暂停，恢复可见后自动继续
+- 窗口隐藏时暂停唱盘旋转等常驻 CSS 动画，减少不可见窗口的 GPU 合成开销
+- 打包时将 Chromium 子进程改名为「千千静听 Helper (Renderer / GPU / Plugin / )」，活动监视器里可直接分辨进程用途
 
 ### v1.0.3
 - 添加本地曲目 / 文件夹改为自绘文件选择窗：主进程异步读取目录、复用预热窗口，避开 macOS 原生 `NSOpenPanel` 展示时 1.5~2 秒的同步阻塞（原先会冻结整个应用）

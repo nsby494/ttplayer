@@ -1832,11 +1832,15 @@
   function waveFrame(ts) {
     const mode = state.wave;
     if (!mode || mode === 'off' || !wave.cx) { waveStop(); return; }
+    // 窗口隐藏/最小化时不调度下一帧（visibilitychange 会再拉起）：
+    // 隐藏的透明窗口继续每帧清画布 + 叠加绘制，纯属白烧 GPU 合成。
+    if (document.hidden) { wave.raf = 0; return; }
     const t = ts / 1000;
     // 帧率：默认 30fps；一旦测到主线程吃紧（见下面的 cost 统计）就退到 20fps，
     // 把时间让给音频回调 —— 波形只是装饰，声音卡了才是硬伤。
-    // 没在播放时只剩"呼吸"合成数据，12fps 足够，别白烧 CPU。
-    const fps = wave.slow ? 20 : (wave.live ? 30 : 12);
+    // 没在播放时只剩"呼吸"合成数据，4fps 足够，别白烧 CPU。
+    const live = state.playing && !audio.paused;
+    const fps = wave.slow ? 20 : (live ? 30 : 4);
     if (wave.last && t - wave.last < 1 / fps) { wave.raf = requestAnimationFrame(waveFrame); return; }
     wave.last = t;
     waveSample(t);                            // 内部会做节奏检测，更新 level/beat/fresh
@@ -1862,9 +1866,19 @@
   }
   function waveStart() {
     syncWaveCanvas();
-    if (wave.raf) return;
+    if (document.hidden || wave.raf) return;
     wave.last = 0;
     wave.raf = requestAnimationFrame(waveFrame);
+  }
+  /** 可见性/窗口恢复时重新拉起（隐藏时 waveFrame 会自行停掉 raf） */
+  function syncWaveRun() {
+    if (!state.wave || state.wave === 'off' || !wave.cx) return;
+    if (document.hidden) {
+      if (wave.raf) cancelAnimationFrame(wave.raf);
+      wave.raf = 0;
+      return;
+    }
+    if (!wave.raf) { wave.last = 0; wave.raf = requestAnimationFrame(waveFrame); }
   }
   function waveStop() {
     if (wave.raf) cancelAnimationFrame(wave.raf);
@@ -1952,6 +1966,10 @@
   const _switchView = A.switchView;
   A.switchView = (v) => { _switchView(v); if (state.wave !== 'off') setTimeout(syncWaveCanvas, 30); };
   A.setWave = setWave;
+  window.__TTVISUAL__ = () => ({
+    raf: !!visRaf, wanted: visualWanted(), view: state.view,
+    rect: !!state.visualRect, playing: !!state.playing, hidden: !!document.hidden,
+  });
   window.__TTWAVE__ = () => ({
     mode: state.wave, on: !!wave.raf, w: wave.w, h: wave.h,
     level: Math.round(wave.level * 100) / 100,
@@ -2355,6 +2373,7 @@
     }
     state.visualRect = (c.visual && c.visual.rect) || null;
     layoutSknText(c);
+    syncVisualLoop();          // 播放/暂停/换肤都经过这里，按需启停频谱循环
   }
   function layoutSknText(c) {
     const led = $('skin-led'), info = $('skin-info');
@@ -2455,11 +2474,20 @@
     if (entry) await applySkin(entry);
   }
 
-  /* ==================== 频谱 ==================== */
-  function drawVisual() {
-    requestAnimationFrame(drawVisual);
-    if (state.view !== 'skn' || !state.visualRect || !state.skin) return;
-    const { x, y, w, h } = state.visualRect;
+  /* ==================== 频谱 ====================
+     之前 drawVisual 一启动就无限 rAF（约 60fps），暂停时也在重铺底图 + 画频谱。
+     现在只在「皮肤模式 + 真正在播放 + 窗口可见」时以 30fps 跑，暂停/隐藏立即停表；
+     每帧只还原频谱那一小块矩形，不再动整张皮肤画布。 */
+  const VISUAL_FPS = 30;
+  let visRaf = 0, visLast = 0;
+  function visualWanted() {
+    return state.view === 'skn' && !!state.visualRect && !!state.skin
+      && !!state.analyser && state.playing && !document.hidden;
+  }
+  function paintVisual() {
+    const rect = state.visualRect;
+    if (state.view !== 'skn' || !rect || !state.skin) return;
+    const { x, y, w, h } = rect;
     // 注意：这里绝不能 clearRect 到透明。窗口本身是透明的，
     // 清空会把皮肤底图一起挖掉、露出桌面（表现为皮肤上一个空洞）。
     // 正确做法是把这块区域按底图重绘回去，再在上面叠频谱柱。
@@ -2483,6 +2511,28 @@
       ctx.fillRect(x + i * bw + 0.5, y + h - bh, Math.max(1, bw - 1), bh);
     }
   }
+  function visualLoop(ts) {
+    visRaf = 0;
+    if (!visualWanted()) return;
+    if (visLast && ts - visLast < 1000 / VISUAL_FPS - 1) { visRaf = requestAnimationFrame(visualLoop); return; }
+    visLast = ts;
+    paintVisual();
+    visRaf = requestAnimationFrame(visualLoop);
+  }
+  /** 根据当前状态启停频谱循环；renderSkin / 播放暂停 / 可见性变化都会调它 */
+  function syncVisualLoop() {
+    if (visualWanted()) {
+      if (!visRaf) { visLast = 0; visRaf = requestAnimationFrame(visualLoop); }
+    } else if (visRaf) {
+      cancelAnimationFrame(visRaf); visRaf = 0;
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    document.documentElement.classList.toggle('win-hidden', document.hidden);
+    syncVisualLoop();
+    syncWaveRun();
+  });
+  document.documentElement.classList.toggle('win-hidden', document.hidden);
 
   /* ==================== .skn canvas 交互 ==================== */
   function canvasPos(e) {
@@ -2990,7 +3040,7 @@
     if (state.wave !== 'off') waveStart();
     setTimeout(() => { if (state.wave !== 'off') syncWaveCanvas(); }, 260);
     broadcast(true);
-    drawVisual();
+    syncVisualLoop();
     // 界面已经全部就绪，再做后台列表同步（失效校验 / NAS 离线判定 / 恢复上次曲目）
     setTimeout(() => { syncStoredLists(); }, 1200);
   }

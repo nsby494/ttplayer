@@ -489,6 +489,9 @@ html[data-lrc="neon"] {
 .lrc-notes { fill: #f7e2ab; }
 .lrc-notes g g { fill: #f7e2ab; }
 .lrc-disc.paused .lrc-sweep { animation-play-state: paused; }
+/* 窗口隐藏/最小化时暂停全部常驻 CSS 动画（唱盘旋转、闪烁等），
+   避免看不见的窗口继续逐帧合成；由 panel.js 监听 visibilitychange 切换 */
+html.win-hidden * { animation-play-state: paused !important; }
 /* 盘心暗晕：压在封面与谱线之上、歌词之下。唱盘正中要放高亮歌词，
    封面花纹太花字会糊，叠一层椭圆暗晕把中间压下去（浅色方案换成乳白晕）。 */
 .lrc-disc-scrim {

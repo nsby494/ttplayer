@@ -6,17 +6,39 @@ cd "$(dirname "$0")"
 APP_NAME="千千静听"
 BUNDLE_ID="com.workbuddy.ttplayer"
 APP_VERSION="$(node -p "require('./package.json').version")"
-ELECTRON_APP="node_modules/electron/dist/Electron.app"
+ARCH="${ARCH:-x64}"                 # x64 | arm64；arm64 产出独立的原生 DMG，不覆盖 x64 包
+ELEC_VER="$(node -p "require('./node_modules/electron/package.json').version")"
 OUT_DIR="dist"
-APP_BUNDLE="$OUT_DIR/${APP_NAME}.app"
 
-echo "[1/6] 清理旧产物"
+if [ "$ARCH" = "arm64" ]; then
+  # 优先用已解压的 arm64 运行时（.workbuddy 不入库）；没有就从镜像站下载同版本 Electron
+  ELEC_ROOT="$PWD/.workbuddy/electron-arm64"
+  ELECTRON_APP="${TT_ELECTRON_APP:-$ELEC_ROOT/Electron.app}"
+  if [ ! -d "$ELECTRON_APP" ]; then
+    echo "[1.5/6] 下载 arm64 版 Electron $ELEC_VER"
+    mkdir -p "$ELEC_ROOT"
+    ZIP="$ELEC_ROOT/electron-v$ELEC_VER-darwin-arm64.zip"
+    curl -L --fail -sS -o "$ZIP" "https://npmmirror.com/mirrors/electron/$ELEC_VER/electron-v$ELEC_VER-darwin-arm64.zip"
+    unzip -q -o "$ZIP" -d "$ELEC_ROOT"
+    rm -f "$ZIP"
+  fi
+  APP_BUNDLE="$OUT_DIR/${APP_NAME}-arm64.app"
+  DMG_FILE="$OUT_DIR/TTPlayer-v${APP_VERSION}-arm64.dmg"
+  DMG_VOLNAME="${APP_NAME} arm64"
+else
+  ELECTRON_APP="${TT_ELECTRON_APP:-node_modules/electron/dist/Electron.app}"
+  APP_BUNDLE="$OUT_DIR/${APP_NAME}.app"
+  DMG_FILE="$OUT_DIR/TTPlayer-v${APP_VERSION}-Intel_x86_64.dmg"
+  DMG_VOLNAME="$APP_NAME"
+fi
+
+echo "[1/6] 清理旧产物（ARCH=$ARCH）"
 mkdir -p "$OUT_DIR"
 # 只替换构建产物，保留 dist 里的验证截图。
 # 旧 .app 内部有上千个文件，整目录删除会触发批量删除保护 —— 改为移到临时目录（系统会自行清 /tmp）。
 STALE="$(mktemp -d /tmp/ttplayer-build-XXXXXX)"
 if [ -e "$APP_BUNDLE" ]; then mv "$APP_BUNDLE" "$STALE/old.app"; fi
-if [ -e "$OUT_DIR/${APP_NAME}.dmg" ]; then mv "$OUT_DIR/${APP_NAME}.dmg" "$STALE/old.dmg"; fi
+if [ -e "$DMG_FILE" ]; then mv "$DMG_FILE" "$STALE/old.dmg"; fi
 echo "      旧产物已移至 $STALE"
 
 echo "[2/6] 复制 Electron.app 骨架"
@@ -49,6 +71,38 @@ for dir in "$APP_BUNDLE/Contents/Resources"/*.lproj "$FW_RES"/*.lproj; do
   esac
 done
 rm -f "$APP_BUNDLE/Contents/Resources/electron.icns"
+
+echo "[2.6/6] 重命名 Helper 进程"
+# Chromium 默认把子进程包命名为 Electron Helper，活动监视器里分不清谁是谁。
+# 参照 electron-builder 的做法，把四个 Helper 包、可执行文件和 Info.plist 一起改名为
+# 「千千静听 Helper (Renderer/GPU/...)」，活动监视器里能直接看出是渲染还是 GPU 进程。
+FW_DIR="$APP_BUNDLE/Contents/Frameworks"
+rename_helper() {
+  local old="$1" new="$2" bid="$3"
+  local from="$FW_DIR/${old}.app" to="$FW_DIR/${new}.app"
+  [ -d "$from" ] || return 0
+  mv "$from" "$to"
+  local plist="$to/Contents/Info.plist"
+  if [ -f "$to/Contents/MacOS/${old}" ]; then
+    mv "$to/Contents/MacOS/${old}" "$to/Contents/MacOS/${new}"
+  fi
+  python3 - "$plist" "$new" "$bid" <<'PY'
+import sys, plistlib
+p, name, bid = sys.argv[1:4]
+with open(p, 'rb') as f:
+    d = plistlib.load(f)
+d['CFBundleExecutable'] = name
+d['CFBundleName'] = name
+d['CFBundleDisplayName'] = name
+d['CFBundleIdentifier'] = bid
+with open(p, 'wb') as f:
+    plistlib.dump(d, f)
+PY
+}
+rename_helper "Electron Helper" "$APP_NAME Helper" "$BUNDLE_ID.helper"
+rename_helper "Electron Helper (Renderer)" "$APP_NAME Helper (Renderer)" "$BUNDLE_ID.helper.renderer"
+rename_helper "Electron Helper (GPU)" "$APP_NAME Helper (GPU)" "$BUNDLE_ID.helper.gpu"
+rename_helper "Electron Helper (Plugin)" "$APP_NAME Helper (Plugin)" "$BUNDLE_ID.helper.plugin"
 
 echo "[3/6] 注入应用代码"
 APP_RES="$APP_BUNDLE/Contents/Resources"
@@ -105,13 +159,10 @@ codesign --force --deep --sign - "$APP_BUNDLE"
 echo "[6/6] 生成 dmg"
 # 用 LZMA（ULMO）压缩：比默认的 UDZO(zlib) 小一大截，macOS 原生挂载；
 # 若系统不支持则退回 UDZO。
-hdiutil create -volname "$APP_NAME" -srcfolder "$APP_BUNDLE" -ov -format ULMO "$OUT_DIR/${APP_NAME}.dmg" >/dev/null 2>&1 \
-  || # 用 LZMA（ULMO）压缩：比默认的 UDZO(zlib) 小一大截，macOS 原生挂载；
-# 若系统不支持则退回 UDZO。
-hdiutil create -volname "$APP_NAME" -srcfolder "$APP_BUNDLE" -ov -format ULMO "$OUT_DIR/${APP_NAME}.dmg" >/dev/null 2>&1 \
-  || hdiutil create -volname "$APP_NAME" -srcfolder "$APP_BUNDLE" -ov -format UDZO "$OUT_DIR/${APP_NAME}.dmg" >/dev/null
+hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$APP_BUNDLE" -ov -format ULMO "$DMG_FILE" >/dev/null 2>&1 \
+  || hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$APP_BUNDLE" -ov -format UDZO "$DMG_FILE" >/dev/null
 
-echo "=== 完成 ==="
-ls -lh "$OUT_DIR"
+echo "=== 完成（$ARCH）==="
+ls -lh "$DMG_FILE"
 echo "APP: $(pwd)/$APP_BUNDLE"
-echo "DMG: $(pwd)/$OUT_DIR/${APP_NAME}.dmg"
+echo "DMG: $(pwd)/$DMG_FILE"
