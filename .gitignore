@@ -23,3 +23,6 @@ dist/*.tar.gz
 dist/NAS*.png
 *.miora
 .workbuddy/tests/nas-*.js
+
+# 内部工作数据（测试脚本、记忆、工具）不入库
+.workbuddy/

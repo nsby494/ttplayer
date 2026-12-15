@@ -67,7 +67,6 @@ npm run dist      # 生成 .dmg / .zip
 - `assets/`：图标、默认封面、繁转简映射表
 - `skins/`：内置皮肤
 - `build/`：应用图标资源
-- `.workbuddy/`：开发期测试脚本与工具（非运行必需）
 
 ## 更新记录
 
