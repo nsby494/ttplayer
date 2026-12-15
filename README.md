@@ -99,6 +99,23 @@ npm run dist      # 生成 .dmg / .zip
 
 本项目为个人非商业性质的怀旧致敬作品，与上述平台无隶属、授权或合作关系。歌词、封面及音频文件版权归各自权利人所有；请仅用于个人合法拥有内容的播放与学习交流，遵守当地法律法规。若你是相关权利人并认为本项目内容侵犯了你的合法权益，请联系项目维护者处理。
 
+## 致谢与音效素材来源
+
+本项目的「环境混响音效」实现与素材来自开源项目 **lxserver**，在此特别致谢：
+
+- 项目：**lxserver**（LX Music 数据同步服务端，同时实现部分 lx-music-desktop 网页端功能）
+- 作者：XCQ0607
+- 仓库：https://github.com/XCQ0607/lxserver
+- 许可：Apache License 2.0
+
+具体来源：
+
+- 音效处理思路参考 `public/music/js/player/sound-effects.js`：以真实录制的卷积脉冲响应（IR）配合 `ConvolverNode` 做干湿并行处理，切换环境即更换 buffer 与干湿增益。
+- `assets/ir/` 下的 12 条脉冲响应音频取自 `public/music/assets/medias/filters/`，沿用 Apache-2.0 许可。
+- 本项目仅移植其浏览器端音效思路与素材，不包含 lxserver 的服务端代码。
+
+感谢 lxserver 及作者 XCQ0607 的分享。
+
 ## 许可证
 
-MIT
+本项目代码以 MIT 许可发布；`assets/ir/` 下的脉冲响应音频来自 lxserver，遵循 Apache License 2.0（详见 `assets/ir/SOURCE.md`）。
