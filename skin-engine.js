@@ -343,7 +343,8 @@ async function loadSkinImages(filePaths, transparentHex) {
   await Promise.all(filePaths.map(async (p) => {
     const name = p.split(/[\\/]/).pop();
     try {
-      const res = await fetch('file://' + encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F'));
+      const url = (window.tt && window.tt.fileUrl) ? window.tt.fileUrl(p) : 'file://' + encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
+      const res = await fetch(url);
       const buf = await res.arrayBuffer();
       const decoded = decodeBMP(buf, transparentHex);
       map.set(name.toLowerCase(), imageDataToCanvas(decoded));

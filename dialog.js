@@ -236,7 +236,7 @@
     if (!baseName) return null;
     const target = res.files.find((f) => f.toLowerCase().endsWith(baseName.toLowerCase()));
     if (!target) return null;
-    const buf = await (await fetch('file://' + encodeURI(target).replace(/#/g, '%23'))).arrayBuffer();
+    const buf = await (await fetch((window.tt && window.tt.fileUrl ? window.tt.fileUrl(target) : 'file://' + encodeURI(target).replace(/#/g, '%23')))).arrayBuffer();
     return E.imageDataToCanvas(E.decodeBMP(buf, parsed.transparent)).toDataURL('image/png');
   }
 

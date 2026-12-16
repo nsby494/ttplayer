@@ -160,7 +160,11 @@
     const m = base.match(/^\s*(.+?)\s*[-–—]\s*(.+?)\s*$/);
     return m ? { title: m[1].trim(), artist: m[2].trim() } : { title: base, artist: '' };
   };
-  const toUrl = (p) => 'file://' + encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
+  // 跨平台：Windows 必须走 pathToFileURL，否则 C:\... 会变成无效的 file://C:%5C...
+  // （preload 未就绪时的兜底仍保留旧逻辑，仅覆盖 macOS 路径）
+  const toUrl = (p) => (window.tt && window.tt.fileUrl)
+    ? window.tt.fileUrl(p)
+    : 'file://' + encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
   const img = (name) => name ? (state.images.get(String(name).toLowerCase()) || null) : null;
 
   function setStatus(t) {
@@ -2452,7 +2456,7 @@
     if (!baseName) return null;
     const target = res.files.find((f) => f.toLowerCase().endsWith(baseName.toLowerCase()));
     if (!target) return null;
-    const buf = await (await fetch('file://' + encodeURI(target).replace(/#/g, '%23'))).arrayBuffer();
+    const buf = await (await fetch((window.tt && window.tt.fileUrl ? window.tt.fileUrl(target) : 'file://' + encodeURI(target).replace(/#/g, '%23')))).arrayBuffer();
     return E.imageDataToCanvas(E.decodeBMP(buf, parsed.transparent)).toDataURL('image/png');
   }
 

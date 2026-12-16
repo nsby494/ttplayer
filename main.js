@@ -18,11 +18,16 @@ function appInfo() { return { ...APP_META, version: APP_PKG.version || app.getVe
 let iconv = null;
 try { iconv = require('iconv-lite'); } catch (_e) { /* 无依赖时退回 UTF-8 */ }
 
-/** 读取 Skin.xml 字节并按 UTF-8 / GBK 自动解码文本字段 */
+/** 读取 Skin.xml 字节并按 UTF-8 / GBK(GB18030) 自动解码文本字段。
+    老皮肤（2005 年那批）的 name/author 是 GBK 编码，如「022 PixOS修改版.skn」
+    里的 name="PixOS修改版"。以前只靠 iconv-lite 兜底，但 iconv-lite 不在本项目的
+    依赖里（只是 electron-builder 的间接依赖）：Mac 用 build-app.sh 打包会带上整个
+    node_modules 所以正常，Windows 用 electron-builder 打包只带 files 白名单里的源码，
+    没有 iconv-lite → iconv=null → GBK 中文按 UTF-8 解成乱码。
+    改为复用下方的 decodeTextBuffer：内置 TextDecoder('gb18030') 兜底、零依赖、
+    源码态与打包态行为一致（utf8 内容结果与旧逻辑相同），Mac/Windows 都正确。 */
 function decodeSkinXml(buf) {
-  let text = buf.toString('utf8');
-  if (text.indexOf('\ufffd') >= 0 && iconv) text = iconv.decode(buf, 'gbk');
-  return text;
+  return decodeTextBuffer(buf);
 }
 
 /* ==================== 文本文件编码自动识别 ====================

@@ -1,7 +1,7 @@
 {
   "name": "ttplayer-mac",
   "version": "1.0.4",
-  "description": "千千静听风格 macOS 音乐播放器",
+  "description": "千千静听风格音乐播放器（macOS / Windows 双平台）",
   "main": "main.js",
   "author": "nsby494",
   "repository": {
@@ -12,7 +12,10 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --mac",
-    "pack": "electron-builder --mac --dir"
+    "pack": "electron-builder --mac --dir",
+    "dist:win": "electron-builder --win --x64",
+    "dist:win:portable": "electron-builder --win --x64 --portable",
+    "pack:win": "electron-builder --win --x64 --dir"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -20,16 +23,10 @@
   },
   "build": {
     "appId": "com.workbuddy.ttplayer",
-    "productName": "千千静听",
-    "mac": {
-      "category": "public.app-category.music",
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "extendInfo": {
-        "NSLocalNetworkUsageDescription": "千千静听需要访问本地网络，才能以只读方式连接 NAS 音乐共享并扫描歌曲。"
-      }
+    "productName": "TTPlayer",
+    "asar": false,
+    "directories": {
+      "output": "dist-win"
     },
     "files": [
       "index.html",
@@ -44,6 +41,45 @@
       "nas-module.js",
       "assets",
       "skins"
-    ]
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "千千静听需要访问本地网络，才能以只读方式连接 NAS 音乐共享并扫描歌曲。"
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "TTPlayer-${version}-${arch}.${ext}",
+      "signAndEditExecutable": false,
+      "signingHashAlgorithms": []
+    },
+    "portable": {
+      "artifactName": "TTPlayer-${version}-便携版.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "TTPlayer-Setup-${version}.${ext}"
+    }
   }
 }

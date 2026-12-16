@@ -1,10 +1,17 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { pathToFileURL } = require('url');
 
 const ROLE = new URLSearchParams(location.search).get('win') || 'main';
 
 contextBridge.exposeInMainWorld('tt', {
   // 窗口角色（由 main.js 通过 query 注入）
   winRole: ROLE,
+
+  // 本地文件路径 -> 合法 file:// URL（跨平台）。
+  // Windows 下 C:\x\a.mp3 必须转成 file:///C:/x/a.mp3；
+  // 旧的 'file://' + encodeURI(p) 会把反斜杠编码成 %5C、盘符变成 file://C:...，
+  // Chromium 无法加载 → 添加歌曲后点播放没反应。用 Node 的 pathToFileURL 一劳永逸。
+  fileUrl: (p) => pathToFileURL(String(p)).href,
 
   minimize: () => ipcRenderer.invoke('win:minimize'),
   close: () => ipcRenderer.invoke('win:close'),

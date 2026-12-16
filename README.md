@@ -52,14 +52,27 @@ npm install
 npm start
 ```
 
-## 打包
-
+Windows 首次安装依赖时如 Electron 二进制下载慢，可设镜像：
 ```bash
-npm run dist      # 生成 .dmg / .zip
-./build-app.sh    # 项目内打包脚本
+set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ && npm install
 ```
 
-产物位于 `dist/`。
+## 打包
+
+macOS（生成 .dmg / .zip，产物在 `dist/`）：
+```bash
+npm run dist
+./build-app.sh    # 项目内手写打包脚本
+```
+
+Windows 10/11（生成 x64 免安装便携版，产物在 `dist-win/`）：
+```bash
+npm run pack:win            # 免安装目录版（双击 exe 即用）
+npm run dist:win:portable   # 单文件便携版
+npm run dist:win            # 便携版 + NSIS 安装包
+```
+
+> Windows 版说明：播放器主体（播放、`.skn` 皮肤、歌词秀、均衡器与音效、多列表管理、在线歌词/封面）与 macOS 版功能一致。NAS 音乐库在 Windows 上通过 `net use` 映射网络驱动器扫描音频，应用层保持只读（不提供任何写入/上传 NAS 的能力），但无法做到 macOS 那样的系统级只读挂载；凭据可选存入 Windows 凭据管理器（`cmdkey`）。
 
 ## 目录
 
@@ -70,6 +83,13 @@ npm run dist      # 生成 .dmg / .zip
 - `build/`：应用图标资源
 
 ## 更新记录
+
+### v1.0.4-win（Windows 适配）
+- 新增 Windows 10/11 支持，electron-builder 产出 x64 免安装便携版 + NSIS 安装包
+- NAS 音乐库跨平台：Windows 改用 `net use` 映射 UNC + 应用层只读扫描，凭据用 `cmdkey`；macOS 仍用 `mount_smbfs -o ro` + 钥匙串
+- 打包关闭 asar 以保持皮肤目录可写、路径布局与 macOS 一致；图标由 PNG 自动转换
+- 修复：Windows 下添加歌曲后点播放无反应。原因是本地路径转 `file://` URL 的旧逻辑不兼容 Windows 盘符/反斜杠，改用跨平台 `pathToFileURL`（含中文/空格路径），皮肤与封面加载一并修复
+- 修复：Windows 皮肤选择里中文皮肤名（如「PixOS修改版」「金属特质BIG」）乱码。原因是老皮肤的 GBK 名称依赖未打包进产物的 iconv-lite 解码，改用 Node 内置 GB18030 解码，Mac/Windows 一致
 
 ### v1.0.4
 - 频谱可视化不再常驻 60fps 空转：仅在「皮肤模式 + 实际播放 + 窗口可见」时以 30fps 绘制，暂停、隐藏/最小化立即停止；每帧只重绘频谱小区域
