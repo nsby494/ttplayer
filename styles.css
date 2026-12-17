@@ -284,6 +284,13 @@ button { font-family: inherit; cursor: pointer; }
 .pl-tree-item.offline.active .pl-tree-cnt { color: #f0d2ac; }
 .pl-tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-tree-cnt { flex: none; font-size: 9px; opacity: .62; }
+/* NAS 待同步列表的「同步」按钮：小巧但醒目，点击重连并刷新曲目 */
+.pl-tree-sync {
+  flex: none; font-size: 9px; line-height: 1; padding: 2px 5px; cursor: pointer;
+  color: #fff; background: #b8793a; border: 1px solid #a56c31; border-radius: 3px;
+}
+.pl-tree-sync:hover { background: #c98a49; }
+.pl-tree-item.active .pl-tree-sync { background: #d99a54; border-color: #e6b078; }
 .pl-tree-add {
   flex: none; margin-top: 3px; padding: 3px 4px; border: 1px dashed rgba(60,100,150,.45);
   border-radius: 2px; color: #3d628c; font-size: 10px; text-align: center;

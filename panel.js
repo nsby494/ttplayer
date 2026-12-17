@@ -403,9 +403,12 @@
     const rows = lists.map((l) => {
       const ico = l.kind === 'nas' ? '◉' : (l.builtin === 'fav' ? '♥' : (l.builtin === 'default' ? '♪' : '≡'));
       const cls = [l.id === st.activeList ? 'active' : '', l.builtin === 'fav' ? 'fav' : '', l.kind === 'nas' ? 'nas' : '', l.offline ? 'offline' : ''].filter(Boolean).join(' ');
-      const tip = l.offline ? '&#10;NAS 未连接，重新连接后自动同步曲目' : '';
+      const tip = l.offline ? '&#10;NAS 未连接，点「同步」重连后自动刷新曲目' : '';
+      const tail = l.offline
+        ? `<button class="pl-tree-sync" data-sync="${esc(l.id)}" title="重连 NAS 并刷新曲目">同步</button>`
+        : `<span class="pl-tree-cnt">${l.count}</span>`;
       return `<div class="pl-tree-item ${cls}" data-list="${esc(l.id)}" title="${esc(l.name)}（${l.count} 首）${tip}&#10;单击切换 · 双击重命名 · 右键更多">
-        <span class="pl-tree-ico">${ico}</span><span class="pl-tree-name">${esc(l.name)}</span><span class="pl-tree-cnt">${l.offline ? '待同步' : l.count}</span>
+        <span class="pl-tree-ico">${ico}</span><span class="pl-tree-name">${esc(l.name)}</span>${tail}
       </div>`;
     }).join('');
     tree.innerHTML = rows + '<div class="pl-tree-add" title="新建列表">＋ 新建列表</div>';
@@ -521,6 +524,8 @@
     tree.dataset.bound = '1';
     tree.addEventListener('click', (e) => {
       if (e.target.closest('.pl-tree-add')) { newListFlow(); return; }
+      const syncBtn = e.target.closest('.pl-tree-sync');
+      if (syncBtn) { e.stopPropagation(); send({ type: 'nasSync', id: syncBtn.dataset.sync }); return; }
       const it = e.target.closest('.pl-tree-item');
       if (it) send({ type: 'listSwitch', id: it.dataset.list });
     });
@@ -540,8 +545,9 @@
       const rows = [
         { head: true, label: `${l.name} · ${l.count} 首` },
         { label: l.id === st.activeList ? '当前列表' : '切换到此列表', checked: l.id === st.activeList, act: () => send({ type: 'listSwitch', id: l.id }) },
-        { label: '保存列表…', key: 'M3U', act: () => send({ type: 'listExport', id: l.id }) },
       ];
+      if (l.offline) rows.push({ label: '↻ 重连 NAS 并同步曲目', act: () => send({ type: 'nasSync', id: l.id }) });
+      rows.push({ label: '保存列表…', key: 'M3U', act: () => send({ type: 'listExport', id: l.id }) });
       if (l.builtin !== 'fav') rows.push({ label: '重命名…', act: () => renameListFlow(l) });
       if (l.count) rows.push({ label: '清空列表', act: () => send({ type: 'listClear', id: l.id }) });
       if (!l.builtin) rows.push({ sep: true }, { label: '删除列表', act: () => deleteListFlow(l) });

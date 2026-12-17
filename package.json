@@ -1,7 +1,7 @@
 {
   "name": "ttplayer-mac",
-  "version": "1.0.5",
-  "description": "千千静听风格音乐播放器（macOS / Windows 双平台）",
+  "version": "1.0.6",
+  "description": "千千静听风格音乐播放器（macOS / Windows / Linux·deepin 三平台）",
   "main": "main.js",
   "author": "nsby494",
   "repository": {
@@ -15,7 +15,10 @@
     "pack": "electron-builder --mac --dir",
     "dist:win": "electron-builder --win --x64",
     "dist:win:portable": "electron-builder --win --x64 --portable",
-    "pack:win": "electron-builder --win --x64 --dir"
+    "pack:win": "electron-builder --win --x64 --dir",
+    "dist:linux": "electron-builder --linux --x64 --arm64",
+    "dist:linux:x64": "electron-builder --linux --x64",
+    "dist:linux:arm64": "electron-builder --linux --arm64"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -80,6 +83,35 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "artifactName": "TTPlayer-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "category": "AudioVideo;Audio;Player;",
+      "icon": "build/icon_512.png",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "TTPlayer-v${version}-linux-${arch}.${ext}",
+      "maintainer": "nsby494 <nsby494@users.noreply.github.com>"
+    },
+    "appImage": {
+      "artifactName": "TTPlayer-v${version}-linux-${arch}.AppImage"
+    },
+    "deb": {
+      "packageName": "ttplayer",
+      "artifactName": "TTPlayer-v${version}-linux-${arch}.deb"
     }
   }
 }

@@ -2755,15 +2755,15 @@
       if (l.kind === 'nas' || l.nasKey) continue;
       for (const x of l.items) if (x.path && !seen.has(x.path)) { seen.add(x.path); localPaths.push(x.path); }
     }
-    // 每条 NAS 列表只探测一次挂载点根目录，不做上千次文件访问
+    // 每条 NAS 列表只探测一次首曲完整路径，不做上千次文件访问。
+    // 关键：不能用 macOS 专用的 '/ttplayer-nas/' 去抠挂载根 —— Windows 挂载是盘符、
+    // Linux 是 gvfs/smbmounts，都没有这个串，旧逻辑会把它们永远误判为「待同步」。
+    // 直接用存档里的首曲路径探测，三平台通用：路径还能访问=在线，否则=待同步。
     for (const L of nasLists) {
-      const first = (L.items[0] || {}).path || '';
-      const marker = '/ttplayer-nas/';
-      const at = first.indexOf(marker);
-      const root = at >= 0 ? first.slice(0, first.indexOf('/', at + marker.length)) : '';
+      const probePath = (L.items[0] || {}).path || '';
       let gone = [];
-      if (root) { try { gone = await window.tt.playerVerify([root]); } catch (_e) { /* ignore */ } }
-      L.offline = !root || gone.length > 0;
+      if (probePath) { try { gone = await window.tt.playerVerify([probePath]); } catch (_e) { /* ignore */ } }
+      L.offline = !!probePath && gone.length > 0;   // 空列表保持在线；有曲目但首曲不可访问才待同步
     }
     let missing = [];
     if (localPaths.length) {
@@ -2779,7 +2779,7 @@
     resumeLastTrack(gone);
     const offline = nasLists.filter((l) => l.offline).length;
     const dead = state.lists.reduce((n, l) => n + (l.kind === 'nas' || l.nasKey ? 0 : l.items.filter((x) => x.missing).length), 0);
-    if (offline) setStatus(`${offline} 个 NAS 列表待同步：重新连接 NAS 后自动刷新曲目`);
+    if (offline) setStatus(`${offline} 个 NAS 列表待同步：点列表旁的「同步」重连后自动刷新曲目`);
     else if (dead) setStatus(`${dead} 首本地文件已不存在，已标为失效`);
     renderList(); broadcast(true);
   }
@@ -2791,7 +2791,16 @@
     const favs = favPathSet();
     return {
       playlist: state.playlist.map((x) => ({ title: x.title, artist: x.artist, duration: x.duration, missing: !!x.missing, fav: favs.has(x.path) })),
-      lists: state.lists.map((l) => ({ id: l.id, name: l.name, count: l.items.length, builtin: l.builtin || '', kind: l.kind || '', offline: !!l.offline })),
+      lists: state.lists.map((l) => {
+        // NAS 列表带上地址/共享名，供面板窗「同步」按钮预填连接对话框（只预填，不含密码）
+        let nasHost = '', nasShare = '';
+        if (l.kind === 'nas' && typeof l.nasKey === 'string' && l.nasKey.startsWith('nas:')) {
+          const t = l.nasKey.slice(4), slash = t.indexOf('/');
+          if (slash > 0) { nasHost = t.slice(0, slash); nasShare = t.slice(slash + 1); }
+          else nasHost = t;
+        }
+        return { id: l.id, name: l.name, count: l.items.length, builtin: l.builtin || '', kind: l.kind || '', offline: !!l.offline, nasHost, nasShare };
+      }),
       activeList: state.activeId,
       playingList: state.playListId,
       // 只有「当前看的列表」就是正在播放的那条时，高亮当前曲才有意义
@@ -2850,6 +2859,18 @@
       case 'open': A.open(); break;
       case 'openFolder': A.openFolder(); break;
       case 'openNas': A.openNas(); break;
+      // 面板窗「待同步」列表点同步：打开 NAS 对话框并预填该列表的地址/共享名，用户重输密码即可重连
+      case 'nasSync': {
+        const L = state.lists.find((x) => x.id === cmd.id);
+        let nasHost = '', nasShare = '';
+        if (L && typeof L.nasKey === 'string' && L.nasKey.startsWith('nas:')) {
+          const t = L.nasKey.slice(4), slash = t.indexOf('/');
+          if (slash > 0) { nasHost = t.slice(0, slash); nasShare = t.slice(slash + 1); }
+          else nasHost = t;
+        }
+        window.tt.dialogOpen('nas', '', { nasHost, nasShare, listName: L ? L.name : '' });
+        break;
+      }
       // 飞牛 NAS 对话框连上后回传的歌曲列表（只读挂载点下的路径）
       case 'nasTracks': {
         const files = (cmd.list || []).map((x) => (typeof x === 'string' ? x : x.path)).filter(Boolean);

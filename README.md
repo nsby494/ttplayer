@@ -1,6 +1,6 @@
-# 千千静听 · macOS 版
+# 千千静听 · TTPlayer
 
-一款以经典「千千静听」为灵感的 macOS 桌面音乐播放器，基于 Electron 构建，支持真实 `.skn` 皮肤、多窗口界面、歌词秀、均衡器与音效、播放列表管理等功能。
+一款以经典「千千静听」为灵感的桌面音乐播放器（macOS / Windows / Linux·deepin 三平台），基于 Electron 构建，支持真实 `.skn` 皮肤、多窗口界面、歌词秀、均衡器与音效、播放列表管理等功能。
 
 ## 界面预览
 
@@ -14,14 +14,15 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.5（最新）** | 图标统一为「怀旧精典」徽章；同步跨平台文件路径与 GBK 皮肤名解码修复；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.5-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.5-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-arm64.dmg) |
-| v1.0.5-win | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
+| **v1.0.6（最新，三平台）** | 三平台统一版本：新增 Linux·deepin 适配、修复重启后 NAS「待同步」不再自动刷新的问题并新增手动「同步」入口；macOS/Windows 同步该修复 | **macOS** — Intel（x86_64）：[TTPlayer-v1.0.6-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.6-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-arm64.dmg)<br>**Windows 10/11 x64** — [安装包 Setup](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-Setup.exe) / [便携版](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-portable.exe)<br>**Linux·deepin** — x86_64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.deb)；arm64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.deb) |
+| v1.0.5（旧版，保留下载） | 图标统一为「怀旧精典」徽章；同步跨平台文件路径与 GBK 皮肤名解码修复；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.5-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.5-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-arm64.dmg) |
+| v1.0.5-win（旧版，保留下载） | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
 | v1.0.4 | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
 | v1.0.3（旧版，保留下载） | 自绘文件选择窗，添加曲目/文件夹不再卡顿（Intel x86_64） | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
 | v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一（Intel x86_64） | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
 | v1.0.0（旧版，保留下载） | 首个正式版本（Intel x86_64） | [TTPlayer-v1.0.0.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.0/TTPlayer-v1.0.0.dmg) |
 
-全部版本见 [Releases 页面](https://github.com/nsby494/ttplayer/releases)。v1.0.3 及更早版本仅有 Intel（x86_64）包，在 Apple Silicon 上需经 Rosetta 2 运行；**v1.0.4 起请按芯片选择对应安装包**：M 系列芯片选 `arm64`（原生运行，不依赖 Rosetta），Intel 芯片选 `Intel_x86_64`。
+全部版本见 [Releases 页面](https://github.com/nsby494/ttplayer/releases)。**v1.0.6 起三平台版本统一**，Linux 版自 v1.0.6 起提供。v1.0.3 及更早版本仅有 Intel（x86_64）包，在 Apple Silicon 上需经 Rosetta 2 运行；**v1.0.4 起请按芯片选择对应安装包**：M 系列芯片选 `arm64`（原生运行，不依赖 Rosetta），Intel 芯片选 `Intel_x86_64`。
 
 ## 功能
 
@@ -76,6 +77,27 @@ npm run dist:win            # 便携版 + NSIS 安装包
 
 > Windows 版说明：播放器主体（播放、`.skn` 皮肤、歌词秀、均衡器与音效、多列表管理、在线歌词/封面）与 macOS 版功能一致。NAS 音乐库在 Windows 上通过 `net use` 映射网络驱动器扫描音频，应用层保持只读（不提供任何写入/上传 NAS 的能力），但无法做到 macOS 那样的系统级只读挂载；凭据可选存入 Windows 凭据管理器（`cmdkey`）。
 
+Linux / deepin 25（生成 AppImage + deb，x86_64 与 arm64，产物在 `dist/`）：
+```bash
+npm run dist:linux           # 一次打出 x64 + arm64
+npm run dist:linux:x64       # 仅 x86_64
+npm run dist:linux:arm64     # 仅 arm64
+```
+也可在 GitHub 上手动触发 `.github/workflows/build-linux.yml`（Actions → Build Linux → Run workflow），云端构建后从 Artifacts 或 Release 取包，无需本地 Linux 机器。
+
+> Windows 版说明：播放器主体（播放、`.skn` 皮肤、歌词秀、均衡器与音效、多列表管理、在线歌词/封面）与 macOS 版功能一致。NAS 音乐库在 Windows 上通过 `net use` 映射网络驱动器扫描音频，应用层保持只读（不提供任何写入/上传 NAS 的能力），但无法做到 macOS 那样的系统级只读挂载；凭据可选存入 Windows 凭据管理器（`cmdkey`）。
+
+## Linux / deepin 安装说明
+
+面向 **deepin 25.3.0**（glibc 2.38+，AMD64 / ARM64）。两种安装方式：
+
+- **AppImage（推荐，免安装）**：下载后 `chmod +x TTPlayer-v1.0.6-linux-x64.AppImage` 再双击运行；如提示 FUSE 相关错误，可加参数 `--appimage-extract-and-run`。
+- **deb（系统集成）**：`sudo dpkg -i TTPlayer-v1.0.6-linux-x64.deb`，如缺依赖再 `sudo apt -f install`。
+
+**显示后端**：deepin 25 默认使用 Treeland（Wayland）。本应用的多窗口定位依赖 X11 的 `setPosition`，因此默认强制走 **XWayland**（无需你手动设置）。如需试验原生 Wayland，可用环境变量 `TT_OZONE=wayland` 启动。
+
+**NAS 只读接入（Linux）**：通过 `gio mount` 走 GVfs 用户态 SMB 挂载，**无需 root、不写 /etc/fstab**；应用退出时自动卸载。首次连接前请确认系统已安装 `gvfs` 与 SMB 支持（deepin 一般自带）；若首次挂载失败，可先在文件管理器里访问一次该共享。"勾选记住账号"会把密码存入 `libsecret`（需 `secret-tool`）。全程只读，模块不提供任何写入/上传 NAS 的能力。
+
 ## 目录
 
 - `main.js` / `renderer.js` / `panel.js` / `dialog.js`：主进程与各窗口逻辑
@@ -85,6 +107,14 @@ npm run dist:win            # 便携版 + NSIS 安装包
 - `build/`：应用图标资源
 
 ## 更新记录
+
+### v1.0.6（三平台）
+- **Linux·deepin 适配**：面向 deepin 25.3.0，提供 x86_64 与 arm64 的 AppImage 与 deb 两种安装包；默认走 XWayland（`ozone-platform=x11`），规避 Treeland/Wayland 下多窗口 `setPosition` 定位与透明无边框窗的合成问题，可用 `TT_OZONE=wayland` 覆盖；安装包自动注册桌面启动器（名称「千千静听 / TTPlayer」、音频分类、应用图标）
+- **Linux NAS 只读接入**：`gio mount` 走 GVfs 用户态挂载（无需 root、不写 fstab），凭据存 libsecret，复用文件管理器已有挂载点，全程只读
+- **新增 GitHub Actions 云端构建工作流**（`.github/workflows/build-linux.yml`），可交叉编译双架构，不依赖本地 Linux 机器
+- **修复重启后 NAS「待同步」不刷新**：离线判定改用存档首曲的完整路径探测（原 macOS 专用 `/ttplayer-nas/` 抠根逻辑会误判 Windows 盘符与 Linux gvfs 挂载为永远离线）；空列表保持在线，避免误标
+- **新增手动「同步」入口**：待同步 NAS 列表旁显示「同步」按钮，右键也有「重连 NAS 并同步曲目」；点击后带入该列表的 NAS 地址/共享名/列表名（不含密码），输入密码重连即自动刷新曲目
+- 三平台从此版本号对齐统一，macOS / Windows 同步上述 NAS 待同步修复
 
 ### v1.0.5（macOS）
 - 程序图标统一为项目「怀旧精典 / 致敬千千静听」圆形徽章：`.app`、Finder、关于窗一致（Mac 打包脚本改用更新后的 `build/icon.icns`）

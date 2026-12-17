@@ -53,24 +53,10 @@ for dir in "$APP_BUNDLE/Contents/Resources"/*.lproj "$FW_RES"/*.lproj; do
   [ -d "$dir" ] || continue
   case "$(basename "$dir")" in
     zh_CN.lproj|zh_TW.lproj|en.lproj|Base.lproj) ;;
-    *) rm -rf "$dir" ;;
+    *) mkdir -p "$STALE/lproj"; mv "$dir" "$STALE/lproj/" 2>/dev/null || rm -rf "$dir" ;;
   esac
 done
-rm -f "$APP_BUNDLE/Contents/Resources/electron.icns"
-
-echo "[2.5/6] 精简运行时资源"
-# Electron 骨架里有两处 .lproj 界面语言包（Framework/Resources 下 55 套，每套 0.3~1.4MB，
-# 合计约 40MB）。本应用界面只有简体中文，只保留 zh_CN / zh_TW / en（外加可能存在的 Base），
-# 其余直接删掉；顺带删掉没被 Info.plist 引用的 electron.icns。
-FW_RES="$APP_BUNDLE/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources"
-for dir in "$APP_BUNDLE/Contents/Resources"/*.lproj "$FW_RES"/*.lproj; do
-  [ -d "$dir" ] || continue
-  case "$(basename "$dir")" in
-    zh_CN.lproj|zh_TW.lproj|en.lproj|Base.lproj) ;;
-    *) rm -rf "$dir" ;;
-  esac
-done
-rm -f "$APP_BUNDLE/Contents/Resources/electron.icns"
+[ -f "$APP_BUNDLE/Contents/Resources/electron.icns" ] && mv "$APP_BUNDLE/Contents/Resources/electron.icns" "$STALE/" 2>/dev/null
 
 echo "[2.6/6] 重命名 Helper 进程"
 # Chromium 默认把子进程包命名为 Electron Helper，活动监视器里分不清谁是谁。

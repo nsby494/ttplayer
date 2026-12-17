@@ -58,6 +58,14 @@
     $('nas-cancel').addEventListener('click', close);
     // 预填记住的账号
     window.tt.nasSavedUser().then((u) => { if (u && $('nas-user')) $('nas-user').value = u.split('@')[0]; }).catch(() => {});
+    // 「待同步」列表点「同步」过来时，预填该列表的地址/共享名/列表名（不含密码，需用户重输）
+    window.tt.dialogContext().then((c) => {
+      const p = c || {};
+      if (p.nasHost && $('nas-host')) $('nas-host').value = p.nasHost;
+      if (p.nasShare && $('nas-share')) $('nas-share').value = p.nasShare;
+      if (p.listName && $('nas-list')) $('nas-list').value = p.listName;
+      if (p.nasHost) setMsg('已带入该列表的 NAS 地址与共享名，输入密码重连后将自动刷新曲目。', false);
+    }).catch(() => {});
     const doConnect = async () => {
       const opts = {
         host: $('nas-host').value.trim(),

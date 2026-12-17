@@ -1,4 +1,18 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu, screen, net, shell } = require('electron');
+
+/* Linux(deepin 25) 显示后端：
+   本项目靠 BrowserWindow.setPosition 拼接多窗口布局，并使用透明无边框窗；
+   这些在原生 Wayland 下会被合成器忽略/表现不一致。deepin 25 默认 Treeland(Wayland)，
+   故强制走 XWayland（ozone-platform=x11），保证窗口定位与皮肤合成行为同 X11。
+   可用 TT_OZONE=wayland 显式覆盖，留一条原生 Wayland 的试验通道。 */
+if (process.platform === 'linux') {
+  try {
+    const wantWayland = process.env.TT_OZONE === 'wayland';
+    app.commandLine.appendSwitch('ozone-platform', wantWayland ? 'wayland' : 'x11');
+    app.commandLine.appendSwitch('ozone-platform-hint', wantWayland ? 'wayland' : 'x11');
+  } catch (_e) { /* 老版本 Electron 不支持则忽略 */ }
+}
+
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
