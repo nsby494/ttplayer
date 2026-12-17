@@ -162,7 +162,7 @@ echo "[6/6] 生成 dmg"
 hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$APP_BUNDLE" -ov -format ULMO "$DMG_FILE" >/dev/null 2>&1 \
   || hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$APP_BUNDLE" -ov -format UDZO "$DMG_FILE" >/dev/null
 
-echo "=== 完成（$ARCH）==="
+echo "=== 完成 [$ARCH] ==="
 ls -lh "$DMG_FILE"
 echo "APP: $(pwd)/$APP_BUNDLE"
 echo "DMG: $(pwd)/$DMG_FILE"

@@ -14,7 +14,8 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.5-win（最新）** | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
+| **v1.0.5（最新）** | 图标统一为「怀旧精典」徽章；同步跨平台文件路径与 GBK 皮肤名解码修复；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.5-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.5-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-arm64.dmg) |
+| v1.0.5-win | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
 | v1.0.4 | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
 | v1.0.3（旧版，保留下载） | 自绘文件选择窗，添加曲目/文件夹不再卡顿（Intel x86_64） | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
 | v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一（Intel x86_64） | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
@@ -84,6 +85,12 @@ npm run dist:win            # 便携版 + NSIS 安装包
 - `build/`：应用图标资源
 
 ## 更新记录
+
+### v1.0.5（macOS）
+- 程序图标统一为项目「怀旧精典 / 致敬千千静听」圆形徽章：`.app`、Finder、关于窗一致（Mac 打包脚本改用更新后的 `build/icon.icns`）
+- 同步 Windows 侧共享修复：本地文件路径统一走 `pathToFileURL`（中文/空格/`#`/`?` 路径均可播放），皮肤选择里 GBK 中文名改用内置 GB18030 解码（Mac/Windows 一致，零依赖）
+- 保持 macOS 专属链路不变：NAS 仍为 `mount_smbfs -o ro` 系统级只读挂载 + 钥匙串；窗口拖动沿用原生 `setPosition`（Windows 的 DPI 变宽修复不影响 macOS）
+- 继续提供 Intel（x86_64）与 Apple Silicon（arm64）双原生包，arm64 不依赖 Rosetta
 
 ### v1.0.5-win
 - 程序图标更换为项目原有的「怀旧精典 / 致敬千千静听」圆形徽章 Logo，并同步更新 Windows exe 图标与多尺寸应用图标资源
