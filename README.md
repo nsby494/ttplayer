@@ -84,6 +84,10 @@ npm run dist:win            # 便携版 + NSIS 安装包
 
 ## 更新记录
 
+### v1.0.5-win
+- 程序图标更换为项目原有的「怀旧精典 / 致敬千千静听」圆形徽章 Logo，并同步更新 Windows exe 图标与多尺寸应用图标资源
+- 修复 Windows 非整数 DPI 缩放下拖动窗口时宽度逐渐增大的问题：拖动改为显式固定窗口逻辑尺寸，避免 `setPosition()` 的 DPI 换算误差累积
+
 ### v1.0.4-win（Windows 适配）
 - 新增 Windows 10/11 支持，electron-builder 产出 x64 免安装便携版 + NSIS 安装包
 - NAS 音乐库跨平台：Windows 改用 `net use` 映射 UNC + 应用层只读扫描，凭据用 `cmdkey`；macOS 仍用 `mount_smbfs -o ro` + 钥匙串

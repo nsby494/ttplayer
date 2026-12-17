@@ -1,6 +1,6 @@
 {
   "name": "ttplayer-mac",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "千千静听风格音乐播放器（macOS / Windows 双平台）",
   "main": "main.js",
   "author": "nsby494",
@@ -67,7 +67,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "artifactName": "TTPlayer-${version}-${arch}.${ext}",
       "signAndEditExecutable": false,
       "signingHashAlgorithms": []

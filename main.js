@@ -181,6 +181,10 @@ const DEFAULT_POS = {
 };
 const LAYOUT_FILE = path.join(app.getPath('userData'), 'win-layout.json');
 const wins = {};
+/* Windows 非整数缩放下 Electron/Chromium 的 setPosition 会隐式读取并重设尺寸，
+   导致窗口每移动一次就漂移几像素。这里保存“逻辑尺寸”，拖动时显式传给 setBounds，
+   不再依赖可能已被 DPI 换算污染的 getSize/getBounds。 */
+const windowSizes = {};
 let layout = {};
 /* 皮肤模式下也允许拉伸的面板：列表窗 / 歌词窗（均衡器、迷你条尺寸由皮肤底图决定，不拉伸） */
 const SKIN_RESIZABLE = new Set(['playlist', 'lyric']);
@@ -206,9 +210,10 @@ function saveLayout() {
     const prev = out[role] || {};
     // 迷你模式下面板被临时隐藏，不要把"隐藏"写进记忆，否则恢复后不会自动弹出
     const visible = miniUp && role !== 'mini' ? (typeof prev.visible === 'boolean' ? prev.visible : true) : w.isVisible();
+    const size = windowSizes[role];
     out[role] = skinSized[role]
       ? { x: b.x, y: b.y, w: prev.w, h: prev.h, visible }
-      : { x: b.x, y: b.y, w: b.width, h: b.height, visible };
+      : { x: b.x, y: b.y, w: size ? size.w : b.width, h: size ? size.h : b.height, visible };
   }
   out._skinpad = skinPad;
   try { fs.writeFileSync(LAYOUT_FILE, JSON.stringify(out)); } catch (_e) { /* ignore */ }
@@ -280,6 +285,7 @@ function createWindow(role) {
     },
   });
   wins[role] = win;
+  windowSizes[role] = { w: width, h: height };
   win.loadFile(path.join(__dirname, 'index.html'), { query: { win: role } });
   win.webContents.on('did-finish-load', () => {
     if (role !== 'main') return;
@@ -573,6 +579,18 @@ ipcMain.on('dialog:pick', (_e, payload) => {
   wins.main.webContents.send('bus:cmd', { type: 'pickSkin', id });
 });
 
+/** 移动窗口。Windows 下必须显式携带固定宽高：setPosition 内部会读当前尺寸，
+ *  在 125%/150% 等非整数缩放下会把 DPI 换算误差累积成持续变宽/变高。 */
+function moveWindow(role, win, x, y) {
+  const px = Math.round(x), py = Math.round(y);
+  const size = windowSizes[role];
+  if (process.platform === 'win32' && size) {
+    win.setBounds({ x: px, y: py, width: size.w, height: size.h });
+  } else {
+    win.setPosition(px, py);
+  }
+}
+
 /** 相对拖动某个模块窗口（原生移动真实窗口，无透明合成残影）
  *  拖主窗 = 搬整组：其它可见模块保持相对布局一起移动 */
 const GROUP_ROLES = ['main', 'playlist', 'eq', 'lyric'];
@@ -584,7 +602,12 @@ ipcMain.on('win:drag', (e, dx, dy, solo) => {
   if (role === 'dialog') {
     if (!dlgWin || dlgWin.isDestroyed()) return;
     const p = dlgWin.getPosition();
-    dlgWin.setPosition(p[0] + ddx, p[1] + ddy);
+    const def = DLG_DEFS[dlgCtx.kind] || DLG_DEFS.about;
+    if (process.platform === 'win32') {
+      dlgWin.setBounds({ x: p[0] + ddx, y: p[1] + ddy, width: def.w, height: def.h });
+    } else {
+      dlgWin.setPosition(p[0] + ddx, p[1] + ddy);
+    }
     return;
   }
   const w = wins[role]; if (!w || w.isDestroyed()) return;
@@ -593,12 +616,12 @@ ipcMain.on('win:drag', (e, dx, dy, solo) => {
       const x = wins[r];
       if (!x || x.isDestroyed() || !x.isVisible()) continue;
       const p = x.getPosition();
-      x.setPosition(p[0] + ddx, p[1] + ddy);
+      moveWindow(r, x, p[0] + ddx, p[1] + ddy);
     }
     return;
   }
   const p = w.getPosition();
-  w.setPosition(p[0] + ddx, p[1] + ddy);
+  moveWindow(role, w, p[0] + ddx, p[1] + ddy);
 });
 /** 拖动结束：读取所有窗口 bounds，计算磁吸对齐后落位 */
 ipcMain.on('win:dragEnd', (e, solo) => {
@@ -627,7 +650,10 @@ ipcMain.on('win:resizeBy', (e, dx, dy) => {
   const maxH = base ? Math.max(1600, base.h * 4) : def.maxH;
   const nw = Math.max(minW, Math.min(maxW, Math.round(cw + dx)));
   const nh = Math.max(minH, Math.min(maxH, Math.round(ch + dy)));
-  if (nw !== cw || nh !== ch) w.setContentSize(nw, nh);
+  if (nw !== cw || nh !== ch) {
+    w.setContentSize(nw, nh);
+    windowSizes[role] = { w: nw, h: nh };
+  }
 });
 ipcMain.on('win:resizeEnd', () => saveLayout());
 const SNAP_T = 14;   // 吸附触发距离：8px 太窄，实际几乎吸不住，放到 14px
@@ -658,7 +684,12 @@ function snapWindow(role) {
   }
   if (nx !== b.x || ny !== b.y) {
     // 带动画落位：松手时能明显看到窗口"滑过去吸住"，而不是直接跳一格
-    try { w.setBounds({ x: Math.round(nx), y: Math.round(ny), width: b.width, height: b.height }, true); }
+    try {
+      const size = process.platform === 'win32' && windowSizes[role]
+        ? { width: windowSizes[role].w, height: windowSizes[role].h }
+        : { width: b.width, height: b.height };
+      w.setBounds({ x: Math.round(nx), y: Math.round(ny), ...size }, true);
+    }
     catch (_e) { w.setPosition(Math.round(nx), Math.round(ny)); }
   }
 }
@@ -681,7 +712,12 @@ function snapGroupToScreen() {
   if (!dx && !dy) return;
   rs.forEach((r, i) => {
     const b = bs[i];
-    try { wins[r].setBounds({ x: b.x + dx, y: b.y + dy, width: b.width, height: b.height }, true); }
+    try {
+      const size = process.platform === 'win32' && windowSizes[r]
+        ? { width: windowSizes[r].w, height: windowSizes[r].h }
+        : { width: b.width, height: b.height };
+      wins[r].setBounds({ x: b.x + dx, y: b.y + dy, ...size }, true);
+    }
     catch (_e) { wins[r].setPosition(b.x + dx, b.y + dy); }
   });
 }
@@ -796,12 +832,14 @@ ipcMain.handle('win:setMainSize', (e, w, h) => {
   // 重新锁定最大最小到当前，避免用户拉伸变形
   win.setMinimumSize(W, H);
   win.setMaximumSize(W, H);
+  windowSizes.main = { w: W, h: H };
 });
 ipcMain.handle('win:restoreMainSize', () => {
   const win = wins.main; if (!win || win.isDestroyed()) return;
   const d = WIN_DEFS.main;
-  win.setMinimumSize(d.w, d.h); win.setMaximumSize(d.w, d.h);
+  win.setMinimumSize(d.w, d.h);   win.setMaximumSize(d.w, d.h);
   win.setContentSize(d.w, d.h);
+  windowSizes.main = { w: d.w, h: d.h };
 });
 /** 迷你/普通切换：迷你模式收起主窗与所有面板，退出后恢复 */
 ipcMain.on('win:mini', (e, toMini) => {
@@ -2074,6 +2112,7 @@ ipcMain.handle('win:setPanelSize', async (e, role, w, h, fixed) => {
     // 透明无边框窗口用 setBounds 最可靠（setContentSize 在小高度上会被系统夹住）
     const cur = win.getBounds();
     win.setBounds({ x: cur.x, y: cur.y, width: W, height: H });
+    windowSizes[role] = { w: W, h: H };
     await new Promise((r) => setTimeout(r, 16));
     // 注意：这里绝不能用 setMinimumSize/setMaximumSize 把尺寸钉死，
     // 否则下次换皮肤（不同尺寸）时窗口再也改不动，会被永久夹在上一次的尺寸上
