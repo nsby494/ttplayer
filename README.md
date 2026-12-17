@@ -14,7 +14,8 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.4（最新）** | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
+| **v1.0.5-win（最新）** | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
+| v1.0.4 | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
 | v1.0.3（旧版，保留下载） | 自绘文件选择窗，添加曲目/文件夹不再卡顿（Intel x86_64） | [TTPlayer-v1.0.3.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.3/TTPlayer-v1.0.3.dmg) |
 | v1.0.2（旧版，保留下载） | NAS 音乐库只读接入、独立可命名 NAS 列表、启动与音效窗性能优化、关于信息统一（Intel x86_64） | [TTPlayer-v1.0.2.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.2/TTPlayer-v1.0.2.dmg) |
 | v1.0.0（旧版，保留下载） | 首个正式版本（Intel x86_64） | [TTPlayer-v1.0.0.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.0/TTPlayer-v1.0.0.dmg) |
