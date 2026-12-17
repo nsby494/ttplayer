@@ -14,7 +14,8 @@
 
 | 版本 | 说明 | 安装包 |
 | --- | --- | --- |
-| **v1.0.6（最新，三平台）** | 三平台统一版本：新增 Linux·deepin 适配、修复重启后 NAS「待同步」不再自动刷新的问题并新增手动「同步」入口；macOS/Windows 同步该修复 | **macOS** — Intel（x86_64）：[TTPlayer-v1.0.6-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.6-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-arm64.dmg)<br>**Windows 10/11 x64** — [安装包 Setup](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-Setup.exe) / [便携版](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-portable.exe)<br>**Linux·deepin** — x86_64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.deb)；arm64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.deb) |
+| **v1.0.7（最新，三平台）** | 修复多窗口 / 高 DPI 下的窗口问题：拖动主窗时其余窗口不再漂移或缩回默认尺寸；调整过大小的歌曲列表、歌词窗在 100%~200% 任意缩放比例下反复拖动都不再变大；窗口坐标超出屏幕时整组拉回可见区，修复安装后窗口看不见 | **macOS** — Intel（x86_64）：[TTPlayer-v1.0.7-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.7-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-arm64.dmg)<br>**Windows 10/11 x64** — [安装包 Setup](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-win-x64-Setup.exe) / [便携版](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-win-x64-portable.exe)<br>**Linux·deepin** — x86_64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-linux-x64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-linux-x64.deb)；arm64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-linux-arm64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.7/TTPlayer-v1.0.7-linux-arm64.deb) |
+| v1.0.6（旧版，三平台，保留下载） | 三平台统一版本：新增 Linux·deepin 适配、修复重启后 NAS「待同步」不再自动刷新的问题并新增手动「同步」入口；macOS/Windows 同步该修复 | **macOS** — Intel（x86_64）：[TTPlayer-v1.0.6-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.6-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-arm64.dmg)<br>**Windows 10/11 x64** — [安装包 Setup](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-Setup.exe) / [便携版](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-win-x64-portable.exe)<br>**Linux·deepin** — x86_64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-x64.deb)；arm64：[AppImage](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.AppImage) / [deb](https://github.com/nsby494/ttplayer/releases/download/v1.0.6/TTPlayer-v1.0.6-linux-arm64.deb) |
 | v1.0.5（旧版，保留下载） | 图标统一为「怀旧精典」徽章；同步跨平台文件路径与 GBK 皮肤名解码修复；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.5-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.5-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-arm64.dmg) |
 | v1.0.5-win（旧版，保留下载） | 更换「怀旧精典」程序图标；修复 Windows 非整数 DPI 缩放下拖动窗口逐渐变宽的问题 | Windows 10/11 x64：[TTPlayer-v1.0.5-win-x64.zip](https://github.com/nsby494/ttplayer/releases/download/v1.0.5/TTPlayer-v1.0.5-win-x64.zip) |
 | v1.0.4 | 降低空闲 CPU / GPU 占用、Helper 进程改名；提供 Intel 与 Apple Silicon 原生双架构包 | Intel（x86_64）：[TTPlayer-v1.0.4-Intel_x86_64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-Intel_x86_64.dmg)<br>Apple Silicon（arm64）：[TTPlayer-v1.0.4-arm64.dmg](https://github.com/nsby494/ttplayer/releases/download/v1.0.4/TTPlayer-v1.0.4-arm64.dmg) |
@@ -77,7 +78,7 @@ npm run dist:win            # 便携版 + NSIS 安装包
 
 > Windows 版说明：播放器主体（播放、`.skn` 皮肤、歌词秀、均衡器与音效、多列表管理、在线歌词/封面）与 macOS 版功能一致。NAS 音乐库在 Windows 上通过 `net use` 映射网络驱动器扫描音频，应用层保持只读（不提供任何写入/上传 NAS 的能力），但无法做到 macOS 那样的系统级只读挂载；凭据可选存入 Windows 凭据管理器（`cmdkey`）。
 
-Linux / deepin 25（生成 AppImage + deb，x86_64 与 arm64，产物在 `dist/`）：
+Linux / deepin 25（生成 AppImage + deb，x86_64 与 arm64，产物在 `dist-win/`）：
 ```bash
 npm run dist:linux           # 一次打出 x64 + arm64
 npm run dist:linux:x64       # 仅 x86_64
@@ -85,14 +86,12 @@ npm run dist:linux:arm64     # 仅 arm64
 ```
 也可在 GitHub 上手动触发 `.github/workflows/build-linux.yml`（Actions → Build Linux → Run workflow），云端构建后从 Artifacts 或 Release 取包，无需本地 Linux 机器。
 
-> Windows 版说明：播放器主体（播放、`.skn` 皮肤、歌词秀、均衡器与音效、多列表管理、在线歌词/封面）与 macOS 版功能一致。NAS 音乐库在 Windows 上通过 `net use` 映射网络驱动器扫描音频，应用层保持只读（不提供任何写入/上传 NAS 的能力），但无法做到 macOS 那样的系统级只读挂载；凭据可选存入 Windows 凭据管理器（`cmdkey`）。
-
 ## Linux / deepin 安装说明
 
 面向 **deepin 25.3.0**（glibc 2.38+，AMD64 / ARM64）。两种安装方式：
 
-- **AppImage（推荐，免安装）**：下载后 `chmod +x TTPlayer-v1.0.6-linux-x64.AppImage` 再双击运行；如提示 FUSE 相关错误，可加参数 `--appimage-extract-and-run`。
-- **deb（系统集成）**：`sudo dpkg -i TTPlayer-v1.0.6-linux-x64.deb`，如缺依赖再 `sudo apt -f install`。
+- **AppImage（推荐，免安装）**：下载后 `chmod +x TTPlayer-v1.0.7-linux-x64.AppImage` 再双击运行；如提示 FUSE 相关错误，可加参数 `--appimage-extract-and-run`。
+- **deb（系统集成）**：`sudo dpkg -i TTPlayer-v1.0.7-linux-x64.deb`，如缺依赖再 `sudo apt -f install`。
 
 **显示后端**：deepin 25 默认使用 Treeland（Wayland）。本应用的多窗口定位依赖 X11 的 `setPosition`，因此默认强制走 **XWayland**（无需你手动设置）。如需试验原生 Wayland，可用环境变量 `TT_OZONE=wayland` 启动。
 
@@ -107,6 +106,13 @@ npm run dist:linux:arm64     # 仅 arm64
 - `build/`：应用图标资源
 
 ## 更新记录
+
+### v1.0.7（三平台）
+- **修复拖动主窗时其余窗口漂移、越拖越偏**：Windows / Linux 下窗口移动、磁吸、停靠重排统一改用 `setBounds()` 显式写入坐标与尺寸，避开非整数 DPI 缩放下 `setPosition()` 隐式改尺寸造成的累计误差；macOS 保持原有原生路径
+- **修复拖主窗时歌词窗缩回默认尺寸**：拖动落位、磁吸与停靠重排改用窗口当前实际尺寸与逻辑尺寸记录，不再用可能过期的存档尺寸写回
+- **修复高 DPI（125% / 150% 等任意非整数缩放）下拖主窗时歌曲列表、歌词窗越拖越大**：拖拽改为「起点坐标 + 起点尺寸」快照，全程按累计位移计算位置、尺寸固定不变，不再逐帧回读 `getBounds()` 形成正反馈累积
+- **修复安装后窗口看不见**：启动时若主窗几乎完全落在所有显示器工作区之外（例如沿用了来自更高分辨率屏幕的旧布局），整组窗口按原相对布局平移回主屏可见区（左上保留 24px 边距）
+- 上述机制对所有缩放比例一视同仁，代码中没有任何按 DPI 百分比写的特判分支；三平台统一发布 v1.0.7
 
 ### v1.0.6（三平台）
 - **Linux·deepin 适配**：面向 deepin 25.3.0，提供 x86_64 与 arm64 的 AppImage 与 deb 两种安装包；默认走 XWayland（`ozone-platform=x11`），规避 Treeland/Wayland 下多窗口 `setPosition` 定位与透明无边框窗的合成问题，可用 `TT_OZONE=wayland` 覆盖；安装包自动注册桌面启动器（名称「千千静听 / TTPlayer」、音频分类、应用图标）

@@ -1,12 +1,10 @@
 name: Build Linux (deepin)
 
 # 在 GitHub 云端构建 Linux 包，不依赖本地 Linux 机器。
-# 触发：手动派发，或打 v* 标签时自动跑。
+# 仅手动派发（Actions → Build Linux → Run workflow）：
+# 发布时的 Release 附件由本地统一打包上传（三平台同一批产物），避免打 tag 时云端重复构建、与手动上传重名冲突。
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: write
@@ -35,10 +33,10 @@ jobs:
 
       - name: Verify artifacts
         run: |
-          ls -lh dist/
+          ls -lh dist-win/
           echo "--- architecture check ---"
           if command -v file >/dev/null 2>&1; then
-            for f in dist/*.AppImage; do file "$f"; done
+            for f in dist-win/*.AppImage; do file "$f"; done
           fi
 
       - name: Upload artifacts
@@ -46,8 +44,8 @@ jobs:
         with:
           name: ttplayer-linux
           path: |
-            dist/*.AppImage
-            dist/*.deb
+            dist-win/*.AppImage
+            dist-win/*.deb
           if-no-files-found: error
 
       # 打标签触发时，把 Linux 包作为附件追加到同名 Release（若不存在则新建）。
@@ -56,8 +54,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.AppImage
-            dist/*.deb
+            dist-win/*.AppImage
+            dist-win/*.deb
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,6 +1,6 @@
 {
   "name": "ttplayer-mac",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "千千静听风格音乐播放器（macOS / Windows / Linux·deepin 三平台）",
   "main": "main.js",
   "author": "nsby494",

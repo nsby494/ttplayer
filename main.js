@@ -21,6 +21,12 @@ const os = require('os');
 // 飞牛 NAS 只读接入（SMB 只读挂载 → 扫描音频；不提供任何写入能力）
 const nasModule = require('./nas-module');
 
+/* DPI 安全窗口定位：Windows 与非整数缩放的 Linux/deepin（X11/XWayland）下，
+   getPosition()/getBounds() 的宽高会被 DPI 换算污染，逐帧读-写会累积取整相位误差，
+   表现为拖动位置越偏越远、歌词窗尺寸被悄悄改写。这两个平台统一走「起点+累计位移」
+   绝对定位 + setBounds 固定宽高。macOS 为精确 2x 整数缩放，无此问题，保留原生路径。 */
+const DPI_SAFE = process.platform === 'win32' || process.platform === 'linux';
+
 /* 关于信息：版本号/作者/项目地址只认 package.json，应用内弹窗与 macOS 原生关于面板共用这一份 */
 const APP_PKG = require('./package.json');
 const APP_META = {
@@ -214,6 +220,44 @@ let dlgLoadedKind = '';   // 当前对话框窗口已经加载并初始化好的
 let pendingFilePick = null; // 自绘文件选择窗等待中的 Promise（替代原生 NSOpenPanel）
 let dlgWarming = false;    // 预热期间不要 show
 function loadLayout() { try { return JSON.parse(fs.readFileSync(LAYOUT_FILE, 'utf8')); } catch (_e) { return {}; } }
+
+/* 启动时把整组窗口拉回可见区：
+   保存的坐标可能因「外接显示器拔掉 / 分辨率调小 / 多屏排列变化」落到屏幕外，
+   createWindow 若照原样 new BrowserWindow({x,y}) 并 show()，窗口就建在看不见的地方，
+   用户表现就是「安装后打不开」（进程在、窗口在屏幕外）。
+   这里只在「主窗几乎完全不可见」时介入：把它挪到主显示器工作区左上角内，
+   并按同一位移平移所有面板，保持相对布局不散架。正常坐标一律不动。 */
+function ensureLayoutOnScreen() {
+  try {
+    const m = layout && layout.main;
+    if (!m || typeof m.x !== 'number' || typeof m.y !== 'number') return;
+    const mw = (m.w && m.w > 0) ? m.w : WIN_DEFS.main.w;
+    const mh = (m.h && m.h > 0) ? m.h : WIN_DEFS.main.h;
+    const displays = screen.getAllDisplays();
+    if (!displays.length) return;
+    // 主窗矩形与每个工作区的可见交叠面积；只要有一处露出足够多就认为可见
+    const VISIBLE_MIN = 80; // px：至少露出这么多才不算“看不见”
+    let visibleEnough = false;
+    for (const d of displays) {
+      const a = d.workArea;
+      const ix = Math.max(0, Math.min(m.x + mw, a.x + a.width) - Math.max(m.x, a.x));
+      const iy = Math.max(0, Math.min(m.y + mh, a.y + a.height) - Math.max(m.y, a.y));
+      if (ix >= VISIBLE_MIN && iy >= VISIBLE_MIN) { visibleEnough = true; break; }
+    }
+    if (visibleEnough) return;
+    // 主屏作为落点；主窗左上角放进工作区，留 24px 边距
+    const pri = screen.getPrimaryDisplay().workArea;
+    const targetX = pri.x + 24, targetY = pri.y + 24;
+    const dx = targetX - m.x, dy = targetY - m.y;
+    console.log(`[layout] 主窗 ${m.x},${m.y} 超出屏幕，整组平移 ${dx},${dy} 到可见区`);
+    for (const role of Object.keys(layout)) {
+      const v = layout[role];
+      if (!v || typeof v !== 'object') continue;       // 跳过 _skinpad 等
+      if (typeof v.x === 'number') v.x = Math.round(v.x + dx);
+      if (typeof v.y === 'number') v.y = Math.round(v.y + dy);
+    }
+  } catch (_e) { /* screen 未就绪等极端情况：不阻断开窗 */ }
+}
 function saveLayout() {
   const miniUp = !!(wins.mini && !wins.mini.isDestroyed() && wins.mini.isVisible());
   const out = Object.assign({}, layout);
@@ -351,6 +395,7 @@ app.whenReady().then(() => {
     credits: `支持 .skn 原生皮肤 · 歌词秀 · 10 段均衡器\n项目地址：${APP_META.repo}`,
   });
   layout = loadLayout();
+  ensureLayoutOnScreen();   // 超屏坐标整组拉回可见区，避免“窗口建在屏幕外=打不开”
   // 皮肤模式下的拉伸量跟着布局一起存：同一台机器重开，列表/歌词窗还是你拉出来的那个大小
   if (layout && layout._skinpad && typeof layout._skinpad === 'object') {
     for (const [role, v] of Object.entries(layout._skinpad)) {
@@ -593,12 +638,13 @@ ipcMain.on('dialog:pick', (_e, payload) => {
   wins.main.webContents.send('bus:cmd', { type: 'pickSkin', id });
 });
 
-/** 移动窗口。Windows 下必须显式携带固定宽高：setPosition 内部会读当前尺寸，
- *  在 125%/150% 等非整数缩放下会把 DPI 换算误差累积成持续变宽/变高。 */
+/** 移动窗口。DPI_SAFE 平台（Windows / Linux·deepin）必须显式携带固定宽高：
+ *  setPosition 内部会读当前尺寸，在 125%/150% 等非整数缩放下会把 DPI 换算误差
+ *  累积成持续变宽/变高（deepin XWayland 尤为明显）。 */
 function moveWindow(role, win, x, y) {
   const px = Math.round(x), py = Math.round(y);
   const size = windowSizes[role];
-  if (process.platform === 'win32' && size) {
+  if (DPI_SAFE && size) {
     win.setBounds({ x: px, y: py, width: size.w, height: size.h });
   } else {
     win.setPosition(px, py);
@@ -608,20 +654,61 @@ function moveWindow(role, win, x, y) {
 /** 相对拖动某个模块窗口（原生移动真实窗口，无透明合成残影）
  *  拖主窗 = 搬整组：其它可见模块保持相对布局一起移动 */
 const GROUP_ROLES = ['main', 'playlist', 'eq', 'lyric'];
+/* Windows / Linux·deepin 非整数缩放下逐帧 getPosition()+增量 会把"各窗口 DPI 取整相位差"
+   每帧累加，表现就是拖一次偏一点、越拖越多（实测 20 步/次，6 次累积 120px）。
+   根治：一次拖动只在起点读一次坐标，之后一律用「起点 + 累计位移」绝对定位，
+   不再逐帧回读被 DPI 取整污染的 getPosition。macOS 缩放为整数倍、无此问题，保持原逻辑。 */
+/* 拖动起点快照：同时记录 {x,y,w,h}。位置用「起点 + 累计位移」绝对定位避免漂移；
+   尺寸用起点快照的固定值，拖动中绝不逐帧 getBounds() 回读——非整数 DPI(125%/150%)
+   下 getBounds() 的宽高带 DPI 往返取整误差，逐帧读-写会形成正反馈越拖越大。 */
+let dragSession = null; // { role, solo, start:{key:{x,y,w,h}}, dx, dy }
+function dragTargets(role, solo) {
+  if (role === 'dialog') return dlgWin && !dlgWin.isDestroyed() ? ['dialog'] : [];
+  if (role === 'main' && !solo) return GROUP_ROLES;
+  return [role];
+}
+function dragWinOf(key) { return key === 'dialog' ? dlgWin : wins[key]; }
+function dragSizeOf(key) {
+  if (key === 'dialog') { const d = DLG_DEFS[dlgCtx.kind] || DLG_DEFS.about; return { w: d.w, h: d.h }; }
+  const s = windowSizes[key], def = WIN_DEFS[key] || {};
+  return s || { w: def.w, h: def.h };
+}
 ipcMain.on('win:drag', (e, dx, dy, solo) => {
   const role = getRole(e.sender);
   const ddx = Math.round(dx), ddy = Math.round(dy);
   if (!ddx && !ddy) return;
+  if (DPI_SAFE) {
+    if (!dragSession || dragSession.role !== role || dragSession.solo !== !!solo) {
+      const start = {};
+      for (const key of dragTargets(role, !!solo)) {
+        const x = dragWinOf(key);
+        if (!x || x.isDestroyed()) continue;
+        if (key !== 'dialog' && !x.isVisible()) continue;
+        const b = x.getBounds();
+        // 位置与尺寸都取起点快照：尺寸固定后拖动中不再回读，杜绝 DPI 正反馈放大
+        start[key] = { x: b.x, y: b.y, w: b.width, h: b.height };
+      }
+      dragSession = { role, solo: !!solo, start, dx: 0, dy: 0 };
+    }
+    dragSession.dx += ddx; dragSession.dy += ddy;
+    for (const key of Object.keys(dragSession.start)) {
+      const x = dragWinOf(key);
+      if (!x || x.isDestroyed()) continue;
+      const s = dragSession.start[key];
+      /* 拖动只是移动，绝不重写尺寸：宽高用起点快照的固定值 s.w/s.h。
+         ① 不用 windowSizes[key]：它对某面板可能记的还是旧值/默认尺寸（用户手动
+            拉伸后未同步），第一帧就会把面板打回旧尺寸（歌词窗缩回默认）。
+         ② 不用逐帧 getBounds()：非整数 DPI(125%/150%)下其宽高带 DPI 往返取整误差，
+            读-写正反馈会让窗口越拖越大。起点采样一次即固定，两个问题一起根治。 */
+      x.setBounds({ x: Math.round(s.x + dragSession.dx), y: Math.round(s.y + dragSession.dy), width: s.w, height: s.h });
+    }
+    return;
+  }
   // 对话框是独立窗口，只搬它自己
   if (role === 'dialog') {
     if (!dlgWin || dlgWin.isDestroyed()) return;
     const p = dlgWin.getPosition();
-    const def = DLG_DEFS[dlgCtx.kind] || DLG_DEFS.about;
-    if (process.platform === 'win32') {
-      dlgWin.setBounds({ x: p[0] + ddx, y: p[1] + ddy, width: def.w, height: def.h });
-    } else {
-      dlgWin.setPosition(p[0] + ddx, p[1] + ddy);
-    }
+    dlgWin.setPosition(p[0] + ddx, p[1] + ddy);
     return;
   }
   const w = wins[role]; if (!w || w.isDestroyed()) return;
@@ -640,6 +727,7 @@ ipcMain.on('win:drag', (e, dx, dy, solo) => {
 /** 拖动结束：读取所有窗口 bounds，计算磁吸对齐后落位 */
 ipcMain.on('win:dragEnd', (e, solo) => {
   const role = getRole(e.sender);
+  dragSession = null;                   // 一次拖动结束，丢弃起点+累计位移
   if (role === 'dialog') return;        // 对话框不做吸附，摆哪算哪
   const w = wins[role]; if (!w || w.isDestroyed()) return;
   // 整组是作为一个整体被搬动的，这里只吸屏幕边缘；
@@ -666,7 +754,11 @@ ipcMain.on('win:resizeBy', (e, dx, dy) => {
   const nh = Math.max(minH, Math.min(maxH, Math.round(ch + dy)));
   if (nw !== cw || nh !== ch) {
     w.setContentSize(nw, nh);
-    windowSizes[role] = { w: nw, h: nh };
+    // 用实际 bounds 回填（而非传入的 nw/nh）：Windows 非整数缩放下 setContentSize 的
+    // 实际结果可能与此像素值有偏差；applyDock/吸附都拿 windowSizes 当权威尺寸，
+    // 若这里记错，拖主窗时会被写回错误尺寸（歌词窗缩回默认）。
+    const actual = w.getBounds();
+    windowSizes[role] = { w: actual.width, h: actual.height };
   }
 });
 ipcMain.on('win:resizeEnd', () => saveLayout());
@@ -699,10 +791,8 @@ function snapWindow(role) {
   if (nx !== b.x || ny !== b.y) {
     // 带动画落位：松手时能明显看到窗口"滑过去吸住"，而不是直接跳一格
     try {
-      const size = process.platform === 'win32' && windowSizes[role]
-        ? { width: windowSizes[role].w, height: windowSizes[role].h }
-        : { width: b.width, height: b.height };
-      w.setBounds({ x: Math.round(nx), y: Math.round(ny), ...size }, true);
+      // 用当前实际尺寸落位，不用 windowSizes（避免过期尺寸把面板打回默认值）
+      w.setBounds({ x: Math.round(nx), y: Math.round(ny), width: b.width, height: b.height }, true);
     }
     catch (_e) { w.setPosition(Math.round(nx), Math.round(ny)); }
   }
@@ -727,10 +817,8 @@ function snapGroupToScreen() {
   rs.forEach((r, i) => {
     const b = bs[i];
     try {
-      const size = process.platform === 'win32' && windowSizes[r]
-        ? { width: windowSizes[r].w, height: windowSizes[r].h }
-        : { width: b.width, height: b.height };
-      wins[r].setBounds({ x: b.x + dx, y: b.y + dy, ...size }, true);
+      // 用当前实际尺寸落位，不用 windowSizes（避免过期尺寸把面板打回默认值）
+      wins[r].setBounds({ x: b.x + dx, y: b.y + dy, width: b.width, height: b.height }, true);
     }
     catch (_e) { wins[r].setPosition(b.x + dx, b.y + dy); }
   });
@@ -782,6 +870,14 @@ function applyDock() {
     if (!w || w.isDestroyed()) continue;
     const p = memo.panels[r];
     const b = w.getBounds();                       // 换肤后的新尺寸（x/y 还是旧的）
+    /* DPI_SAFE 平台（Windows / Linux·deepin）非整数缩放(125%/150%…)下 getBounds()
+       的 width/height 会被 DPI 换算污染，用污染尺寸算停靠位再 setBounds 写回，歌词窗
+       每次点主窗面板标签 / 换肤都悄悄变几像素，反复操作持续累积（"越拖越偏"）。
+       统一改用启动时登记、拖动时维护的逻辑尺寸。 */
+    if (DPI_SAFE && windowSizes[r]) {
+      b.width = windowSizes[r].w;
+      b.height = windowSizes[r].h;
+    }
     let x, y;
     if (p.side === 'right')      { x = m.x + m.width + Math.max(0, p.gapR);  y = m.y + p.dy; }
     else if (p.side === 'left')  { x = m.x - b.width - Math.max(0, p.gapL);  y = m.y + p.dy; }
@@ -2126,7 +2222,8 @@ ipcMain.handle('win:setPanelSize', async (e, role, w, h, fixed) => {
     // 透明无边框窗口用 setBounds 最可靠（setContentSize 在小高度上会被系统夹住）
     const cur = win.getBounds();
     win.setBounds({ x: cur.x, y: cur.y, width: W, height: H });
-    windowSizes[role] = { w: W, h: H };
+    const actual = win.getBounds();   // 同上：回填实际尺寸，避免 DPI 偏差累积
+    windowSizes[role] = { w: actual.width, h: actual.height };
     await new Promise((r) => setTimeout(r, 16));
     // 注意：这里绝不能用 setMinimumSize/setMaximumSize 把尺寸钉死，
     // 否则下次换皮肤（不同尺寸）时窗口再也改不动，会被永久夹在上一次的尺寸上
